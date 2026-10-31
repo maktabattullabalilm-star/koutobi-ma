@@ -41,7 +41,12 @@ is_placeholder() { printf '%s' "${1:-}" | grep -Eq '^(|YOUR_.*|sbp_YOUR.*|https:
 [ -n "${VITE_SUPABASE_URL:-}" ] || fail "VITE_SUPABASE_URL is empty in $envfile"
 [ -n "${VITE_SUPABASE_ANON_KEY:-}" ] || fail "VITE_SUPABASE_ANON_KEY is empty in $envfile"
 [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ] || fail "CLOUDFLARE_ACCOUNT_ID is empty in $envfile"
-[ -n "${CLOUDFLARE_API_TOKEN:-}" ] || fail "CLOUDFLARE_API_TOKEN is empty in $envfile"
+# The API token is optional when Wrangler is already signed in (OAuth). A
+# placeholder/expired token is dangerous: it overrides a valid session with an
+# invalid Authorization header, so drop it instead of exporting it.
+if is_placeholder "${CLOUDFLARE_API_TOKEN:-}"; then
+  unset CLOUDFLARE_API_TOKEN
+fi
 [ -n "${R2_BUCKET:-}" ] || fail "R2_BUCKET is empty in $envfile"
 [ -n "${R2_PUBLIC_URL:-}" ] || fail "R2_PUBLIC_URL is empty in $envfile"
 [ -n "${WORKER_NAME:-}" ] || fail "WORKER_NAME is empty in $envfile (one Worker per library)"
@@ -54,7 +59,6 @@ SITE_URL="${SITE_URL:-https://${CLIENT_DOMAIN:-}}"
 for pair in \
   "SUPABASE_PROJECT_REF:$SUPABASE_PROJECT_REF" \
   "CLOUDFLARE_ACCOUNT_ID:$CLOUDFLARE_ACCOUNT_ID" \
-  "CLOUDFLARE_API_TOKEN:$CLOUDFLARE_API_TOKEN" \
   "R2_BUCKET:$R2_BUCKET" \
   "R2_PUBLIC_URL:$R2_PUBLIC_URL" \
   "WORKER_NAME:$WORKER_NAME"; do
@@ -103,7 +107,9 @@ echo "   domain:   ${CLIENT_DOMAIN:-—}"
 "$root/scripts/use-client.sh" "$slug" >/dev/null
 
 export CLOUDFLARE_ACCOUNT_ID
-export CLOUDFLARE_API_TOKEN
+if [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
+  export CLOUDFLARE_API_TOKEN
+fi
 export SUPABASE_URL SUPABASE_ANON_KEY SUPABASE_ACCESS_TOKEN
 export R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET R2_PUBLIC_URL
 export VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY VITE_R2_PUBLIC_URL

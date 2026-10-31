@@ -33,8 +33,6 @@
     ]
   },
   "vars": {
-    // SITE_URL is filled by scripts/deploy.sh from the client domain.
-    // SUPABASE_URL / SUPABASE_ANON_KEY are injected at deploy time too.
     "SITE_URL": ""
   }
 }
