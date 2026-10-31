@@ -30,14 +30,14 @@ export default function SearchBox({
         onChange={(event) => onChange(event.target.value)}
         placeholder={placeholder}
         aria-label={ariaLabel}
-        className={`w-full bg-transparent py-2.5 text-sm text-ink outline-hidden placeholder:text-gray-500 ${inputClassName}`}
+        className={`w-full bg-transparent py-2.5 text-base text-ink outline-hidden placeholder:text-gray-500 sm:text-sm ${inputClassName}`}
       />
       {value ? (
         <button
           type="button"
           onClick={clear}
           aria-label="مسح البحث"
-          className="shrink-0 rounded-full p-1 text-soft transition hover:bg-gray-200 hover:text-ink"
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-soft transition hover:bg-gray-200 hover:text-ink"
         >
           <IconClose width={14} height={14} />
         </button>

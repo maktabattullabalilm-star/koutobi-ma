@@ -16,6 +16,25 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": [
+      "/api/*",
+      "/",
+      "/catalog",
+      "/packs",
+      "/book/*",
+      "/pack/*",
+      "/cart",
+      "/checkout",
+      "/thank-you",
+      "/pages/*",
+      "/manifest.webmanifest",
+      "/robots.txt",
+      "/sitemap.xml"
+    ]
+  },
+  "vars": {
+    // SITE_URL is filled by scripts/deploy.sh from the client domain.
+    // SUPABASE_URL / SUPABASE_ANON_KEY are injected at deploy time too.
+    "SITE_URL": ""
   }
 }

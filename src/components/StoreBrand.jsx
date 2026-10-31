@@ -1,29 +1,30 @@
 import { Link } from 'react-router-dom';
-import { useStorefrontContent } from '../hooks/useStorefrontContent';
+import { useStoreIdentity } from '../hooks/useStoreIdentity';
 
 /**
  * Store wordmark. Renders only when the database has a brand name or logo —
  * there is no bundled store identity to fall back to.
  */
 export default function StoreBrand({ compact = false, onClick }) {
-  const brand = useStorefrontContent()?.brand?.content;
+  const brand = useStoreIdentity().identity;
   const name = String(brand?.logo_name || '').trim();
   const suffix = String(brand?.logo_suffix || '').trim();
-  const mark = String(brand?.logo_mark || '').trim() || name.charAt(0);
+  const fallbackName = String(brand?.site_name || '').trim();
+  const mark = String(brand?.logo_mark || '').trim() || name.charAt(0) || fallbackName.charAt(0);
 
-  if (!brand?.logo_url && !name) return null;
+  if (!brand?.logo_url && !name && !fallbackName) return null;
 
   return (
     <Link
       to="/"
       onClick={onClick}
-      className="flex shrink-0 items-center gap-2"
-      aria-label={[name, suffix].filter(Boolean).join(' ')}
+      className="flex min-h-11 shrink-0 items-center gap-2"
+      aria-label={[name, suffix].filter(Boolean).join(' ') || fallbackName}
     >
       {brand.logo_url ? (
         <img
           src={brand.logo_url}
-          alt={name}
+          alt={name || fallbackName}
           className={`${compact ? 'h-9 w-9' : 'h-10 w-10'} rounded-lg object-contain`}
         />
       ) : (
@@ -35,7 +36,7 @@ export default function StoreBrand({ compact = false, onClick }) {
       )}
       <span className="text-xl font-bold leading-none">
         <bdi dir="auto" className="text-brand">
-          {name}
+          {name || fallbackName}
         </bdi>
         {suffix ? ' ' : ''}
         <bdi dir="rtl" className="text-ink">

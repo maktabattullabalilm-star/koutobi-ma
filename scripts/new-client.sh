@@ -53,6 +53,8 @@ meta.slug = slug;
 meta.store_name = storeName;
 meta.domain = domain;
 meta.github.remote = slug;
+meta.cloudflare = meta.cloudflare || {};
+meta.cloudflare.worker = slug;
 if (storeName && !meta.contact.name) meta.contact.name = storeName;
 fs.writeFileSync(out, JSON.stringify(meta, null, 2) + '\n', { mode: 0o600 });
 NODE

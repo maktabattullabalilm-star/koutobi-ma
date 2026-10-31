@@ -44,13 +44,20 @@ is_placeholder() { printf '%s' "${1:-}" | grep -Eq '^(|YOUR_.*|sbp_YOUR.*|https:
 [ -n "${CLOUDFLARE_API_TOKEN:-}" ] || fail "CLOUDFLARE_API_TOKEN is empty in $envfile"
 [ -n "${R2_BUCKET:-}" ] || fail "R2_BUCKET is empty in $envfile"
 [ -n "${R2_PUBLIC_URL:-}" ] || fail "R2_PUBLIC_URL is empty in $envfile"
+[ -n "${WORKER_NAME:-}" ] || fail "WORKER_NAME is empty in $envfile (one Worker per library)"
+[ -n "${SUPABASE_ANON_KEY:-${VITE_SUPABASE_ANON_KEY:-}}" ] || fail "SUPABASE_ANON_KEY is empty in $envfile"
+
+# The edge needs the public site URL for canonical links and the sitemap.
+SITE_URL="${SITE_URL:-https://${CLIENT_DOMAIN:-}}"
+[ -n "$SITE_URL" ] || fail "SITE_URL is empty in $envfile (or set CLIENT_DOMAIN)"
 
 for pair in \
   "SUPABASE_PROJECT_REF:$SUPABASE_PROJECT_REF" \
   "CLOUDFLARE_ACCOUNT_ID:$CLOUDFLARE_ACCOUNT_ID" \
   "CLOUDFLARE_API_TOKEN:$CLOUDFLARE_API_TOKEN" \
   "R2_BUCKET:$R2_BUCKET" \
-  "R2_PUBLIC_URL:$R2_PUBLIC_URL"; do
+  "R2_PUBLIC_URL:$R2_PUBLIC_URL" \
+  "WORKER_NAME:$WORKER_NAME"; do
   key="${pair%%:*}"
   value="${pair#*:}"
   is_placeholder "$value" && fail "$key still has a placeholder value"
@@ -101,20 +108,34 @@ export SUPABASE_URL SUPABASE_ANON_KEY SUPABASE_ACCESS_TOKEN
 export R2_ACCOUNT_ID R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY R2_BUCKET R2_PUBLIC_URL
 export VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY VITE_R2_PUBLIC_URL
 
+# The Worker reads the public anon key from `vars` (it is not a secret), and it
+# needs the site URL to build canonical links. Both come from this client's env.
+WRANGLER_SUPABASE_URL="${SUPABASE_URL:-$VITE_SUPABASE_URL}"
+WRANGLER_SUPABASE_ANON_KEY="${SUPABASE_ANON_KEY:-$VITE_SUPABASE_ANON_KEY}"
+
 # Per-client worker config: keep the repo's wrangler.jsonc as the base, but
-# bind this client's R2 bucket (and optional WORKER_NAME). Relative paths stay
-# valid because the generated file sits at the repo root.
+# bind this client's Worker name, R2 bucket and public Supabase values. Relative
+# paths stay valid because the generated file sits at the repo root.
 client_config="$root/.wrangler.client.jsonc"
-node - "$root/wrangler.jsonc" "$client_config" "$R2_BUCKET" "${WORKER_NAME:-koutobi-ma}" <<'NODE'
+node - \
+  "$root/wrangler.jsonc" "$client_config" \
+  "$R2_BUCKET" "$WORKER_NAME" "$SITE_URL" \
+  "$WRANGLER_SUPABASE_URL" "$WRANGLER_SUPABASE_ANON_KEY" <<'NODE'
 const fs = require('fs');
-const [source, out, bucket, worker] = process.argv.slice(2);
+const [source, out, bucket, worker, siteUrl, supabaseUrl, supabaseAnonKey] = process.argv.slice(2);
 const config = JSON.parse(fs.readFileSync(source, 'utf8'));
 config.name = worker;
 if (Array.isArray(config.r2_buckets) && config.r2_buckets.length) {
   config.r2_buckets[0].bucket_name = bucket;
 }
+config.vars = {
+  ...(config.vars || {}),
+  SITE_URL: siteUrl,
+  SUPABASE_URL: supabaseUrl,
+  SUPABASE_ANON_KEY: supabaseAnonKey,
+};
 fs.writeFileSync(out, JSON.stringify(config, null, 2) + '\n');
-console.log(`worker: ${config.name}, bucket: ${bucket}`);
+console.log(`worker: ${config.name}, bucket: ${bucket}, site: ${siteUrl}`);
 NODE
 
 if $dry_run; then

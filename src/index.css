@@ -77,7 +77,8 @@ input[type='search']::-webkit-search-decoration {
 }
 
 @utility input {
-  @apply w-full rounded-md border border-line bg-gray-50 px-4 py-2.5 text-sm text-ink outline-hidden transition placeholder:text-gray-400 focus:border-brand focus:bg-white focus:ring-2 focus:ring-brand/15;
+  /* 16px on phones: anything smaller makes iOS Safari zoom on focus. */
+  @apply w-full rounded-md border border-line bg-gray-50 px-4 py-2.5 text-base text-ink outline-hidden transition placeholder:text-gray-400 focus:border-brand focus:bg-white focus:ring-2 focus:ring-brand/15 sm:text-sm;
 }
 
 @utility card {
@@ -148,6 +149,8 @@ input[type='search']::-webkit-search-decoration {
 @layer base {
   html {
     scroll-behavior: smooth;
+    /* Keep in-page anchors clear of the sticky header. */
+    scroll-padding-top: 7rem;
   }
   body {
     @apply bg-white text-ink font-sans antialiased;
@@ -156,6 +159,26 @@ input[type='search']::-webkit-search-decoration {
   ::selection {
     background: #35724e;
     color: #fff;
+  }
+}
+
+/*
+  Touch ergonomics (backlog 06): on phone/tablet layouts every control should
+  be at least 44×44px. We key on the responsive breakpoint rather than
+  `pointer: coarse` so small windows (and simulators) get the same treatment;
+  inline text links inside paragraphs/cards keep their natural size.
+*/
+@media (max-width: 1023px) {
+  button:not([data-slot='switch']):not([data-slot='checkbox']),
+  [role='button'],
+  [data-slot='button'],
+  [data-slot='select-trigger'] {
+    min-height: 2.75rem;
+  }
+  [data-slot='button'][data-size^='icon'],
+  [data-slot='button'][aria-label],
+  button[aria-label]:not([data-slot='button']):not([data-slot='switch']):not([data-slot='checkbox']) {
+    min-width: 2.75rem;
   }
 }
 /*

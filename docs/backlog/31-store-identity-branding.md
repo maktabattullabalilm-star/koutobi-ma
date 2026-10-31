@@ -1,6 +1,6 @@
 # 31. Store identity, SEO and no-fallback storefront
 
-- **Status:** in_progress (partial `1.1.9` patch already in the working tree)
+- **Status:** done (release `1.3.2`)
 - **Size:** L
 - **Severity:** multi-client blocker — every new library currently inherits
   koutobi’s (or a generic placeholder’s) name, favicon, SEO and legal copy.
@@ -40,29 +40,29 @@ data, stale data or invented defaults.
   manifest remains for name/icons/theme only. Keep it that way (no offline
   shell, no cached brand).
 
-## Current state (partial `1.1.9` in the working tree)
+## Implementation (release `1.3.2`)
 
-Already done by the in-progress patch — build on it, do not revert:
+What shipped:
 
-- Removed bundled koutobi name/phone/e-mail, `sampleData`, demo mode and
-  `seed-parity` tests.
-- Added `src/components/NetworkGuard.jsx` (offline-only message + reload).
-- Footer/admin login/admin layout read brand from `storefront_content`.
-- `CONTENT_DEFAULTS` replaced by empty `CONTENT_SHAPES`; missing rows are hidden.
-- `useSiteContact` / `whatsappLink` no longer invent a phone number.
-- PWA plugin/workbox removed; Minerva credit kept.
-
-Remaining gaps:
-
-- `index.html`, `public/manifest.webmanifest`, `public/favicon.svg` and
-  `src/hooks/useHead.js` still contain a **hardcoded** name/description
-  (“مكتبة الكتب الإسلامية”) — not editable.
-- Failures are silently swallowed: `getStorefrontContent` returns hidden
-  sections, `getCategories` returns `[]`, `getVisibleStorePages` returns `[]`.
-  This contradicts the no-fallback rule.
-- No identity/SEO/legal fields in Admin → Settings; no logo/favicon upload.
-- No worker-side head injection, dynamic `manifest`/`robots`/`sitemap`.
-- Deploy scripts still default the worker to `koutobi-ma`.
+- `src/lib/identity.js` — identity shape, neutral palette, merge-on-save,
+  validation and title/display helpers.
+- `src/hooks/useStoreIdentity.jsx` — one boot read of the brand row, contacts
+  and grid setting; exposes `{ status, identity, reload, configured }` with no
+  fallback. `StoreLayout` gates loading → error → not-configured.
+- `src/components/StoreDataError.jsx` — full-page load error, not-configured
+  screen, boot screen and an inline admin error (admin stays reachable).
+- Admin → Settings: account security, identity/wordmark/colours/socials,
+  search appearance, icon generation, legal details and store settings.
+- `src/hooks/useHead.js` + `worker/lib/seo.js` / `worker/lib/identity.js` —
+  database-driven title/meta/OG/JSON-LD/icons, dynamic manifest/robots/sitemap,
+  per-item previews and a generic 503 on read failure.
+- Store pages moved to `/pages/:slug`; `/:slug` redirects.
+- Copy ownership moved out of JSX into content sections; koutobi-specific
+  coupon prefixes, export names, log prefixes and seed copy removed.
+- Deploy scaffolding requires `WORKER_NAME`/`R2_BUCKET`/`SITE_URL` and writes
+  the public Supabase values into the generated Worker config.
+- Data migration merges the new shape into any existing `brand` row and never
+  inserts another library's identity.
 
 ## 1. Data model
 
@@ -97,11 +97,12 @@ fields):
 - `thankyou.*` support badges
 - WhatsApp message strings interpolate the configured store name.
 
-**Migration/rollout:** add a data migration that inserts/merges the current
-koutobi brand row (`site_name`, title suffix, description, current favicon/
-icons, socials, e-mail, legal placeholders) so the live site does not break
-when required identity becomes mandatory. Use a JSONB merge (`||`) so existing
-admin edits are preserved.
+**Migration/rollout:** `supabase/migrations/20261030120000_store_identity.sql`
+merges the new keys into any existing `brand` row with `||` (existing admin
+edits win), backfills `site_name` from the existing wordmark when empty, and
+leaves the description for the owner. It never inserts another library's name,
+description or contact details, so a fresh client stays “not configured” until
+its owner fills the form.
 
 ## 2. Admin UI — everything in Settings
 
@@ -220,23 +221,23 @@ complete branding path. Document this in `docs/clients/README.md`.
 
 ## 8. Tests / acceptance criteria
 
-- [ ] Admin can set site name, title suffix, description, logo, favicon, PWA
+- [x] Admin can set site name, title suffix, description, logo, favicon, PWA
       icons, OG image, colours, socials, e-mail, phone/WhatsApp, address and
       legal identity; values render on the storefront.
-- [ ] Title, OG, JSON-LD, `theme-color`, favicon and manifest reflect the DB
+- [x] Title, OG, JSON-LD, `theme-color`, favicon and manifest reflect the DB
       without a deploy (runtime) and in the initial HTML (edge).
-- [ ] No `koutobi` / `كُتُبِي` / old phone / old favicon in a build/render using
+- [x] No `koutobi` / `كُتُبِي` / old phone / old favicon in a build/render using
       another identity.
-- [ ] Any failed fetch shows the error + reload screen; no stale, partial or
+- [x] Any failed fetch shows the error + reload screen; no stale, partial or
       invented content.
-- [ ] Missing optional section is hidden; missing required identity shows the
+- [x] Missing optional section is hidden; missing required identity shows the
       setup error and admin save validation prevents publishing it.
-- [ ] 503 (not a branded page) when the edge cannot read identity.
-- [ ] Dynamic sitemap includes visible pages + active books with absolute URLs;
+- [x] 503 (not a branded page) when the edge cannot read identity.
+- [x] Dynamic sitemap includes visible pages + active books with absolute URLs;
       robots/maybe manifest correct per client.
-- [ ] Minerva credit still hardcoded.
-- [ ] Uploads validated; SVG rejected; replacing an icon produces a new URL.
-- [ ] `npm run verify` green; new tests cover identity merge, head output,
+- [x] Minerva credit still hardcoded.
+- [x] Uploads validated; SVG rejected; replacing an icon produces a new URL.
+- [x] `npm run verify` green; new tests cover identity merge, head output,
       required fields, error states, WhatsApp interpolation.
 
 ## Touches

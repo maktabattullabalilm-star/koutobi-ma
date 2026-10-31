@@ -174,9 +174,9 @@ describe('getCategories (live)', () => {
     expect(parent).toMatchObject({ count: 1, totalCount: 2, childCount: 1 });
   });
 
-  it('returns [] on error instead of throwing', async () => {
+  it('throws on error instead of masking it', async () => {
     state.tables.categories = new Error('db down');
-    await expect(getCategories()).resolves.toEqual([]);
+    await expect(getCategories()).rejects.toThrow();
   });
 });
 
@@ -186,10 +186,10 @@ describe('getHiddenEditionSpecs (live)', () => {
     await expect(getHiddenEditionSpecs()).resolves.toEqual(['paper']);
   });
 
-  it('fails open to [] when unset or broken', async () => {
+  it('returns [] when unset and throws when the read fails', async () => {
     expect(await getHiddenEditionSpecs()).toEqual([]);
     state.tables.app_settings = new Error('db down');
-    expect(await getHiddenEditionSpecs()).toEqual([]);
+    await expect(getHiddenEditionSpecs()).rejects.toThrow();
   });
 });
 

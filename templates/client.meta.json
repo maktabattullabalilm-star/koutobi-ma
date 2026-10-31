@@ -25,7 +25,7 @@
     "account_id": "",
     "zone_id": "",
     "r2_bucket": "",
-    "worker": "koutobi-ma",
+    "worker": "__SLUG__",
     "public_url": ""
   },
   "deploy": {

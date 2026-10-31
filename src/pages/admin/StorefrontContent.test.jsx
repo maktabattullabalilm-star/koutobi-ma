@@ -32,9 +32,7 @@ const openBrandEditor = async () => {
       <StorefrontContent />
     </MemoryRouter>
   );
-  fireEvent.click(await screen.findByRole('button', { name: /هوية المتجر/ }));
-  fireEvent.click(await screen.findByRole('button', { name: /الشعار والألوان وروابط التواصل/ }));
-  return screen.findByLabelText('البريد الإلكتروني للتواصل');
+  return screen.findByRole('link', { name: /فتح الإعدادات/ });
 };
 
 beforeEach(() => {
@@ -43,46 +41,21 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('Storefront content — contact e-mail', () => {
-  it('is editable from روابط مواقع التواصل and starts empty (no bundled address)', async () => {
-    const input = await openBrandEditor();
-    expect(input.value).toBe('');
+describe('Storefront content — identity moved to Settings', () => {
+  it('links identity editing to Admin → Settings', async () => {
+    const link = await openBrandEditor();
+    expect(link.getAttribute('href')).toBe('/admin/settings');
   });
 
-  it('keeps Arabic copy RTL and URL fields LTR', async () => {
-    const email = await openBrandEditor();
-    expect(email.getAttribute('dir')).toBe('ltr');
-    expect(screen.getByLabelText('اللاحقة بجانب الاسم').getAttribute('dir')).toBe('rtl');
-    expect(screen.getByLabelText('رابط صورة الشعار').getAttribute('dir')).toBe('ltr');
+  it('no longer exposes a brand section in the content map', async () => {
+    await openBrandEditor();
+    expect(screen.queryByRole('button', { name: /هوية المتجر/ })).toBeNull();
   });
 
-  it('saves the edited address into the brand section', async () => {
-    const input = await openBrandEditor();
-    fireEvent.change(input, { target: { value: 'contact@example.com' } });
-    fireEvent.click(screen.getByRole('button', { name: /حفظ هذا القسم/ }));
-
-    await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
-    expect(mockSave.mock.calls[0][0]).toBe('brand');
-    expect(mockSave.mock.calls[0][1].contact_email).toBe('contact@example.com');
-  });
-
-  it('blocks saving a malformed address', async () => {
-    const input = await openBrandEditor();
-    fireEvent.change(input, { target: { value: 'not-an-email' } });
-    fireEvent.click(screen.getByRole('button', { name: /حفظ هذا القسم/ }));
-
-    await waitFor(() => expect(mockShow).toHaveBeenCalled());
-    expect(mockShow.mock.calls[0][0]).toMatch(/بريداً إلكترونياً صالحاً/);
-    expect(mockSave).not.toHaveBeenCalled();
-  });
-
-  it('allows clearing the address to hide it', async () => {
-    const input = await openBrandEditor();
-    fireEvent.change(input, { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: /حفظ هذا القسم/ }));
-
-    await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
-    expect(mockSave.mock.calls[0][1].contact_email).toBe('');
+  it('keeps purchase copy sections available in المحتوى', async () => {
+    await openBrandEditor();
+    fireEvent.click(screen.getByRole('button', { name: /نصوص الشراء/ }));
+    expect(await screen.findByText('إتمام الطلب')).toBeTruthy();
   });
 });
 

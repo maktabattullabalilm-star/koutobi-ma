@@ -83,16 +83,18 @@ function FooterCategoryList({ nodes = [] }) {
 export default function Footer() {
   const [categories, setCategories] = useState([]);
   const [pages, setPages] = useState([]);
+  const [loadError, setLoadError] = useState(false);
   const tree = useMemo(() => buildCategoryTree(categories), [categories]);
   const { phoneDisplay, phoneHref, whatsapp } = useSiteContact();
   const content = useStorefrontContent()?.footer;
   const brand = useStorefrontContent()?.brand?.content;
   const socials = (brand?.socials || []).filter((social) => social.url);
   const contactEmailHref = mailtoHref(brand?.contact_email);
-  const storeName = [brand?.logo_name, brand?.logo_suffix]
-    .map((part) => String(part || '').trim())
-    .filter(Boolean)
-    .join(' ');
+  const storeName =
+    [brand?.logo_name, brand?.logo_suffix]
+      .map((part) => String(part || '').trim())
+      .filter(Boolean)
+      .join(' ') || String(brand?.site_name || '').trim();
   const hasContact = Boolean(whatsapp || phoneHref || contactEmailHref);
   const contactStrip =
     content?.visible && (content.content.contact_title || content.content.contact_description || hasContact);
@@ -100,10 +102,12 @@ export default function Footer() {
   useEffect(() => {
     getCategories()
       .then(setCategories)
-      .catch(() => setCategories([]));
+      .catch(() => setLoadError(true));
   }, []);
   useEffect(() => {
-    getVisibleStorePages().then(setPages);
+    getVisibleStorePages()
+      .then(setPages)
+      .catch(() => setLoadError(true));
   }, []);
   return (
     <footer className="mt-16 border-t border-line bg-gray-50">
@@ -171,7 +175,7 @@ export default function Footer() {
                     target="_blank"
                     rel="noreferrer noopener"
                     style={{ '--social-hover': socialHoverColor(social.network) }}
-                    className="flex h-9 min-w-0 flex-1 items-center justify-center rounded-md border border-line bg-white text-soft transition-colors hover:border-[var(--social-hover)] hover:bg-[var(--social-hover)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+                    className="flex h-11 min-w-0 flex-1 items-center justify-center rounded-md border border-line bg-white text-soft transition-colors hover:border-[var(--social-hover)] hover:bg-[var(--social-hover)] hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                     aria-label={`تابعنا على ${social.network}`}
                     title={social.network}
                   >
@@ -185,7 +189,13 @@ export default function Footer() {
 
         <div>
           <h4 className="mb-3 text-sm font-bold text-ink">التصنيفات</h4>
-          <FooterCategoryList nodes={tree} />
+          {loadError ? (
+            <p className="text-xs leading-5 text-danger">
+              تعذّر تحميل معلومات المتجر — تحقّق من الإنترنت ثم أعد تحميل الصفحة.
+            </p>
+          ) : (
+            <FooterCategoryList nodes={tree} />
+          )}
         </div>
 
         <div>
@@ -220,7 +230,7 @@ export default function Footer() {
             <ul className="space-y-2 text-sm text-soft">
               {pages.map((page) => (
                 <li key={page.id || page.slug}>
-                  <Link to={`/${page.slug}`} dir="auto" className="hover:text-brand">
+                  <Link to={`/pages/${page.slug}`} dir="auto" className="hover:text-brand">
                     {page.title}
                   </Link>
                 </li>
@@ -268,11 +278,20 @@ export default function Footer() {
         )}
       </div>
 
+      {content?.visible && content.content.shipping_note && (
+        <div className="border-t border-line bg-brand-pale/60">
+          <div className="container-x py-3 text-center text-xs leading-5 text-soft">
+            <span dir="auto">{content.content.shipping_note}</span>
+          </div>
+        </div>
+      )}
+
       <div className="border-t border-line">
         <div className="container-x flex flex-col items-center justify-between gap-3 py-5 text-center text-xs text-gray-500 sm:flex-row">
-          <span>
-            © {new Date().getFullYear()}
-            {storeName ? ` ${storeName}` : ''} — جميع الحقوق محفوظة
+          <span dir="auto">
+            {content?.visible && content.content.copyright
+              ? content.content.copyright
+              : `© ${new Date().getFullYear()}${storeName ? ` ${storeName}` : ''} — جميع الحقوق محفوظة`}
           </span>
           <span className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
             <button

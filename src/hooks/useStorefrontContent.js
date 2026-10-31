@@ -1,20 +1,9 @@
-import { useEffect, useState } from 'react';
-import { getStorefrontContent } from '../lib/storefrontContent';
+import { useOptionalStoreIdentity } from './useStoreIdentity';
 
+/**
+ * Storefront copy sections from the boot-time identity read.
+ * Returns null while loading/after a failure — callers must not invent copy.
+ */
 export function useStorefrontContent() {
-  const [sections, setSections] = useState(null);
-  useEffect(() => {
-    let alive = true;
-    getStorefrontContent()
-      .then((data) => {
-        if (alive) setSections(data);
-      })
-      .catch(() => {
-        if (alive) setSections({});
-      });
-    return () => {
-      alive = false;
-    };
-  }, []);
-  return sections;
+  return useOptionalStoreIdentity()?.sections || null;
 }

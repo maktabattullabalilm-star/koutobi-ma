@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react';
-import { BrowserRouter, Routes, Route, Outlet } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, Outlet, Navigate, useParams } from 'react-router-dom';
 import StoreLayout from './components/StoreLayout';
 import ScrollToTop from './components/ScrollToTop';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -43,6 +43,12 @@ function RouteFallback() {
   );
 }
 
+/** Old `/:slug` links → the canonical `/pages/:slug` route (backlog 31). */
+function LegacyPageRedirect() {
+  const { slug } = useParams();
+  return <Navigate to={`/pages/${slug}`} replace />;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
@@ -64,7 +70,8 @@ export default function App() {
             <Route path="/cart" element={<Cart />} />
             <Route path="/checkout" element={<Checkout />} />
             <Route path="/thank-you" element={<ThankYou />} />
-            <Route path=":slug" element={<StorePage />} />
+            <Route path="/pages/:slug" element={<StorePage />} />
+            <Route path=":slug" element={<LegacyPageRedirect />} />
             <Route path="*" element={<NotFound />} />
           </Route>
 

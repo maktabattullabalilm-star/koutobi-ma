@@ -1,6 +1,17 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render } from '@testing-library/react';
 import { useHead } from './useHead';
+
+vi.mock('./useStoreIdentity', () => ({
+  useOptionalStoreIdentity: () => ({
+    identity: {
+      site_name: 'مكتبة الكتب الإسلامية',
+      title_suffix: '',
+      meta_description: 'مكتبة إلكترونية',
+      primary_color: '#35724e',
+    },
+  }),
+}));
 
 afterEach(cleanup);
 

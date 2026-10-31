@@ -21,7 +21,7 @@ export default function AnnouncementBar() {
   if (!active || !saved?.visible || !messages.length) return null;
   return (
     <div className="relative overflow-hidden bg-brand text-white">
-      <div className="container-x flex h-10 items-center justify-center text-center text-[13px] font-medium sm:text-sm">
+      <div className="container-x flex h-10 items-center justify-center pe-10 text-center text-[13px] font-medium sm:text-sm">
         {messages.map((m, i) => (
           <span
             key={m}
@@ -35,7 +35,7 @@ export default function AnnouncementBar() {
       </div>
       <button
         onClick={() => setActive(false)}
-        className="absolute end-3 top-1/2 -translate-y-1/2 text-white/70 hover:text-white"
+        className="absolute end-1 top-1/2 flex h-11 w-11 -translate-y-1/2 items-center justify-center text-white/70 hover:text-white"
         aria-label={t('announcement.close')}
       >
         <svg

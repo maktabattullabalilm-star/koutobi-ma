@@ -7,6 +7,7 @@ import { validateOrder } from '../lib/validators';
 import { formatPrice } from '../lib/format';
 import { checkoutOrderLink } from '../lib/whatsapp';
 import { useSiteContact } from '../hooks/useSiteContact';
+import { useStorefrontContent } from '../hooks/useStorefrontContent';
 import { useToast } from '../components/Toast';
 import { IconCart, IconCash, IconHeadset } from '../components/icons';
 import BookCover from '../components/BookCover';
@@ -18,6 +19,8 @@ import { Input } from '@/components/ui/input';
 export default function Checkout() {
   const { items, total, count, clear } = useCart();
   const { whatsapp } = useSiteContact();
+  const checkoutSection = useStorefrontContent()?.checkout;
+  const checkoutCopy = checkoutSection?.visible ? checkoutSection.content : null;
   const { show } = useToast();
   const navigate = useNavigate();
 
@@ -147,18 +150,20 @@ export default function Checkout() {
                 {field('ملاحظات (اختياري)', 'notes', 'أي تفاصيل إضافية لمساعدتنا', 'text', 1000)}
               </div>
               <div className="sm:col-span-2">
-                {field('كوبون الخصم', 'coupon', 'مثال: KOUTOBI-10', 'text', 32, { dir: 'ltr' })}
+                {field('كوبون الخصم', 'coupon', 'أدخل رمز الخصم إن كان لديك', 'text', 32, { dir: 'ltr' })}
               </div>
             </div>
           </Card>
 
           <Card className="border-line/60 bg-brand-pale p-5">
             <h2 className="flex items-center gap-2 text-sm font-bold text-brand-dark">
-              <IconCash width={18} height={18} /> الدفع عند الاستلام
+              <IconCash width={18} height={18} /> {checkoutCopy?.cod_title || 'الدفع عند الاستلام'}
             </h2>
-            <p className="mt-1.5 text-xs leading-5 text-brand-dark/80">
-              لا حاجة لأي بطاقة بنكية. ادفع نقداً عند استلام كتابك من موصل الطلبات.
-            </p>
+            {checkoutCopy?.cod_note && (
+              <p dir="auto" className="mt-1.5 text-xs leading-5 text-brand-dark/80">
+                {checkoutCopy.cod_note}
+              </p>
+            )}
           </Card>
 
           <Button type="submit" disabled={submitting} className="w-full py-4 text-base">
@@ -206,9 +211,11 @@ export default function Checkout() {
               <span className="font-bold text-ink">الإجمالي</span>
               <span className="text-lg font-bold text-brand">{formatPrice(total)}</span>
             </div>
-            <p className="mt-2 text-[11px] leading-5 text-soft">
-              سيتم الاتصال بك هاتفياً لتأكيد الطلب وتحديد تكلفة التوصيل قبل الشحن.
-            </p>
+            {checkoutCopy?.delivery_note && (
+              <p dir="auto" className="mt-2 text-[11px] leading-5 text-soft">
+                {checkoutCopy.delivery_note}
+              </p>
+            )}
           </Card>
 
           {whatsapp && (

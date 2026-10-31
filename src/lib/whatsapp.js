@@ -5,7 +5,21 @@ import { whatsappLink } from './config';
  * Single home for every WhatsApp message template (backlog 22).
  * All links go through `whatsappLink` (encoding-safe) and return null when the
  * store has no configured number.
+ *
+ * The store name is set once by `StoreIdentityProvider` (no bundled identity);
+ * messages stay neutral when it is empty.
  */
+
+let storeName = '';
+
+/** Called by the identity provider after loading the DB brand row. */
+export function setWhatsAppStoreName(name) {
+  storeName = String(name || '').trim();
+}
+
+function fromStore() {
+  return storeName ? ` من ${storeName}` : '';
+}
 
 export function generalInquiryLink(kind = 'question', numberOverride) {
   // Back-compat: generalInquiryLink(number) treats a digits-like first arg as the override.
@@ -19,12 +33,12 @@ export function generalInquiryLink(kind = 'question', numberOverride) {
   }
   const msg =
     kind === 'book'
-      ? 'السلام عليكم، أريد طلب كتاب من متجركم 📚'
+      ? `السلام عليكم، أريد طلب كتاب${fromStore()} 📚`
       : kind === 'search'
-        ? 'السلام عليكم، أبحث عن كتاب معيّن 📚'
+        ? `السلام عليكم، أبحث عن كتاب معيّن${fromStore()} 📚`
         : kind === 'order'
-          ? 'السلام عليكم، أريد الاستفسار عن الطلب 🛒'
-          : 'السلام عليكم، لديّ سؤال حول المتجر 🌱';
+          ? `السلام عليكم، أريد الاستفسار عن الطلب${fromStore()} 🛒`
+          : `السلام عليكم، لديّ سؤال حول المتجر${fromStore()} 🌱`;
   return whatsappLink(msg, numberOverride);
 }
 
@@ -48,7 +62,7 @@ export function thankYouConfirmLink({ orderId = '', name = '', phone = '' }, num
 export function adminOrderFollowupLink(order, numberOverride) {
   const items = (order.order_items || []).map((it) => `• ${it.title_ar} (×${it.quantity})`).join('\n');
   return whatsappLink(
-    `السلام عليكم ${order.customer_name} 🌱، بخصوص طلبكم من متجرنا:\n${items}\nالإجمالي: ${formatPrice(order.total)}`,
+    `السلام عليكم ${order.customer_name} 🌱، بخصوص طلبكم${fromStore()}:\n${items}\nالإجمالي: ${formatPrice(order.total)}`,
     numberOverride
   );
 }

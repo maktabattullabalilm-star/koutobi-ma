@@ -6,6 +6,7 @@ import { ToastProvider } from './components/Toast';
 import { CartProvider } from './context/CartContext';
 import { AuthProvider } from './context/AuthContext';
 import NetworkGuard from './components/NetworkGuard';
+import { StoreIdentityProvider } from './hooks/useStoreIdentity';
 
 // The storefront used to ship a Workbox service worker. It is gone now, but a
 // browser that installed it can keep serving the old precached app shell.
@@ -26,13 +27,15 @@ if (typeof caches !== 'undefined') {
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <NetworkGuard>
-      <ToastProvider>
-        <AuthProvider>
-          <CartProvider>
-            <App />
-          </CartProvider>
-        </AuthProvider>
-      </ToastProvider>
+      <StoreIdentityProvider>
+        <ToastProvider>
+          <AuthProvider>
+            <CartProvider>
+              <App />
+            </CartProvider>
+          </AuthProvider>
+        </ToastProvider>
+      </StoreIdentityProvider>
     </NetworkGuard>
   </React.StrictMode>
 );

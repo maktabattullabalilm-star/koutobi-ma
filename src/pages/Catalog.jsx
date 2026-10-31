@@ -8,6 +8,7 @@ import { searchCatalog } from '../lib/search';
 import { formatPrice } from '../lib/format';
 import { generalInquiryLink } from '../lib/whatsapp';
 import { useSiteContact } from '../hooks/useSiteContact';
+import { useStorefrontContent } from '../hooks/useStorefrontContent';
 import { useBooksPerRow } from '../hooks/useBooksPerRow';
 import { booksGridClass } from '../lib/booksGrid';
 import ProductCard from '../components/ProductCard';
@@ -53,6 +54,8 @@ export default function Catalog() {
   const type = typeParam === 'books' || typeParam === 'packs' ? typeParam : 'all';
 
   const { whatsapp } = useSiteContact();
+  const catalogSection = useStorefrontContent()?.catalog;
+  const catalogTagline = catalogSection?.visible ? catalogSection.content.tagline : '';
   const booksPerRow = useBooksPerRow();
   const { categories, error: catsError, loading: catsLoading } = useCategories();
   const roots = useMemo(() => categories.filter((c) => (c.depth || 0) === 0), [categories]);
@@ -204,7 +207,13 @@ export default function Catalog() {
             'جارٍ التحميل…'
           ) : (
             <>
-              <bdi dir="ltr">{sorted.length}</bdi> منتج متاح · الدفع عند الاستلام
+              <bdi dir="ltr">{sorted.length}</bdi> منتج متاح
+              {catalogTagline ? (
+                <>
+                  {' '}
+                  · <span dir="auto">{catalogTagline}</span>
+                </>
+              ) : null}
             </>
           )}
         </p>

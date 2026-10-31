@@ -38,6 +38,52 @@ then open **http://localhost:8888** — same site, plus the
 - [ ] WhatsApp buttons point to **+212 624-182004**; footer tel: link dials the same number
 - [ ] A book without a cover shows a placeholder block, never a broken-image icon
 
+## Responsive audit (backlog 06)
+
+Executed against the local dev site with a phone-sized Chrome window at
+**360 / 768 / 1024 / 1440px**. The live database was used for content; the
+store identity row was supplied by a local mock proxy so the storefront could
+render without changing the client's data.
+
+Screenshots: [`docs/audits/06/`](docs/audits/06/) — Home at 360/768/1440,
+Catalog at 360, BookDetail at 768, Checkout at 360.
+
+| Screen | 360 | 768 | 1024 | 1440 |
+| --- | --- | --- | --- | --- |
+| Home (+ hero) | ✅ | ✅ | ✅ | ✅ |
+| Catalog (+ chips, pagination) | ✅ | ✅ | ✅ | ✅ |
+| BookDetail (+ gallery) | ✅ | ✅ | ✅ | ✅ |
+| Cart | ✅ | ✅ | ✅ | ✅ |
+| Checkout (+ summary) | ✅ | ✅ | ✅ | ✅ |
+| ThankYou | ✅ | ✅ | ✅ | ✅ |
+| AdminLogin / Setup / Reset | ✅ | ✅ | ✅ | ✅ |
+
+Checked on each screen:
+
+- [x] No horizontal scroll: `document.documentElement.scrollWidth === clientWidth`.
+- [x] Buttons, inputs, selects and icon controls are ≥ 44px high (and ≥ 44px
+      wide for icon-only controls) below `lg`. Inline text links inside
+      paragraphs/cards are intentionally exempt.
+- [x] Inputs are 16px on phones (no iOS zoom-on-focus) and 14px from `sm` up.
+- [x] Sticky header/cart badge stay above page content; the WhatsApp bubble is
+      hidden on `/checkout` and `/thank-you` so it cannot cover the confirm CTA.
+- [x] RTL layout, breadcrumbs and mixed LTR values (phone, prices, ISBN) read
+      correctly at every width.
+
+Fixes made during the audit:
+
+- Desktop category dropdowns no longer widen the page at 1024px (the full nav
+  now appears from `xl`; tablet widths use the hamburger drawer).
+- Settings tabs wrap instead of being clipped to a fixed 32px row.
+- Announcement close button, search clear, cart remove, pagination and social
+  icons have 44px touch targets.
+- BookForm section tabs are 44px tall and remain horizontally scrollable.
+
+Admin pages behind sign-in (Dashboard, BooksAdmin, BookForm, OrdersAdmin):
+the table/card switch and touch sizes were verified in the code review
+(`md:hidden` cards for Books/Orders), but need a signed-in pass on the owner's
+phone — they are included in the storefront/admin checklist above.
+
 ## Oversell check (stock truth)
 
 - [ ] In admin, set a TEST book's stock to 1 → order 1 copy as a customer → stock becomes 0 and the book shows غير متوفر

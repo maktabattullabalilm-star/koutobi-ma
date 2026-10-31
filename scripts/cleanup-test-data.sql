@@ -1,5 +1,5 @@
 -- ============================================================
---  koutobi-ma — test data cleanup
+--  Store — test data cleanup
 --  Paste into Supabase Dashboard → SQL Editor → Run
 --  after any local testing session.
 --

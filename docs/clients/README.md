@@ -77,6 +77,8 @@ Copy values from the client's dashboards:
 - `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ZONE_ID` —
   API token scoped to that account only (Workers Scripts:Edit,
   Cloudflare R2:Edit, Zone:Read, DNS:Edit).
+- `WORKER_NAME`, `SITE_URL` — one Worker per library and its canonical public
+  origin (e.g. `https://maktaba.ma`). The deploy script refuses to guess either.
 - `R2_*` — R2 API token + bucket + public URL.
 - `CLIENT_SLUG`, `CLIENT_DOMAIN`.
 
@@ -116,12 +118,29 @@ scripts/deploy.sh maktaba         # verify + build + deploy
 git push maktaba main             # publish the same code to their repo
 ```
 
-### 7. Smoke test
+The deploy script requires `WORKER_NAME`, `R2_BUCKET` and `SITE_URL` from the
+client's env, and writes them (plus the public Supabase URL/anon key) into the
+generated Worker config. Nothing about a library's identity is baked into the
+code or the build.
+
+### 7. Fill the store identity
+
+After the first deploy, sign in to `/admin/settings` and complete:
+
+- **الهوية والعلامة** — name, wordmark/logo, colours, contact e-mail, socials.
+- **الظهور في البحث** — meta description and share image.
+- **الأيقونات** — upload one square image; the browser/app icons are generated.
+- **البيانات القانونية** — legal name, address, city, ICE, tax ID, hours, map.
+
+Until the required fields are filled the storefront intentionally shows a
+"store not configured" screen instead of another library's branding.
+
+### 8. Smoke test
 
 - Admin login + first admin works.
 - Image upload writes to the client's R2 bucket and the public URL loads.
 - One test order (then delete the test rows).
-- Contact/WhatsApp/settings show the client's details, not koutobi's.
+- Contact/WhatsApp/settings show the client's details, not another library's.
 - DNS + HTTPS valid on the client domain.
 - `meta.json` → `status: live`, `deploy` dates filled (the deploy script
   updates version/commit/date automatically).

@@ -1,31 +1,94 @@
 import { handleUploadImage } from './api/upload-image.js';
 import { handleDeleteImage } from './api/delete-image.js';
+import { loadIdentity, loadItemMeta, loadSitemapPaths, siteUrl } from './lib/identity.js';
+import { errorResponse, renderManifest, renderRobots, renderSitemap, rewriteHtml } from './lib/seo.js';
 
 /**
  * Cloudflare Worker entry point.
  *
- * The built SPA in `dist/` is served by Cloudflare's static-asset layer, not by
- * this script. `wrangler.jsonc` sets `assets.run_worker_first: ["/api/*"]`, so
- * this fetch handler only runs for the API routes below — asset requests never
- * wake it up (and stay on the free, unlimited static path).
+ * Two jobs:
+ *  1. `/api/*` — existing admin/upload endpoints.
+ *  2. Store identity at the edge (backlog 31): inject the database brand into
+ *     the HTML shell and generate `manifest.webmanifest`, `robots.txt` and
+ *     `sitemap.xml`, so crawlers and social previews see the real store.
+ *
+ * Every other request is served straight from the static assets. A failed
+ * identity read answers 503 — never a page with another store's branding.
  */
 const API_ROUTES = {
   '/api/upload-image': handleUploadImage,
   '/api/delete-image': handleDeleteImage,
 };
 
+const CACHE = { 'cache-control': 'public, max-age=60' };
+
+function generated(body, contentType) {
+  return new Response(body, { headers: { 'content-type': contentType, ...CACHE } });
+}
+
+async function resolveItem(env, pathname) {
+  const match = pathname.match(/^\/(book|pack)\/([^/]+)\/?$/);
+  if (match) return loadItemMeta(env, match[1], decodeURIComponent(match[2]));
+  const page = pathname.match(/^\/pages\/([^/]+)\/?$/);
+  if (page) return loadItemMeta(env, 'page', decodeURIComponent(page[1]));
+  return null;
+}
+
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
+    const url = new URL(request.url);
+    const { pathname } = url;
 
     if (pathname.startsWith('/api/')) {
       const handler = API_ROUTES[pathname];
       if (handler) return handler(request, env);
-      // Unknown API path — never let it fall through to the SPA shell.
       return Response.json({ error: 'Not found' }, { status: 404 });
     }
 
-    // Defensive fallback: only reached if run_worker_first is widened.
-    return env.ASSETS.fetch(request);
+    // ---------- generated SEO files ----------
+    if (pathname === '/robots.txt') {
+      return generated(renderRobots(siteUrl(env, url)), 'text/plain; charset=utf-8');
+    }
+
+    if (pathname === '/manifest.webmanifest') {
+      const loaded = await loadIdentity(env, url);
+      if (loaded.status === 'error') return errorResponse(503);
+      if (loaded.status === 'missing') {
+        return generated(
+          JSON.stringify({ lang: 'ar', dir: 'rtl', start_url: '/', scope: '/', icons: [] }),
+          'application/manifest+json'
+        );
+      }
+      return generated(renderManifest(loaded.identity), 'application/manifest+json');
+    }
+
+    if (pathname === '/sitemap.xml') {
+      const paths = await loadSitemapPaths(env);
+      if (!paths) return errorResponse(503);
+      return generated(renderSitemap(paths, siteUrl(env, url)), 'application/xml; charset=utf-8');
+    }
+
+    // ---------- documents ----------
+    const asset = await env.ASSETS.fetch(request);
+    const type = asset.headers.get('content-type') || '';
+    if (!type.includes('text/html')) return asset;
+
+    const loaded = await loadIdentity(env, url);
+    // Unreadable DB → 503 (no wrong-brand page). Not configured → neutral shell,
+    // the SPA shows the "store not configured" screen.
+    if (loaded.status === 'error') return errorResponse(503);
+    if (loaded.status === 'missing') return asset;
+
+    const item = await resolveItem(env, pathname);
+
+    return rewriteHtml(asset.clone(), {
+      identity: loaded.identity,
+      siteUrl: loaded.siteUrl,
+      path: pathname,
+      title: item?.title,
+      description: item?.description,
+      image: item?.image,
+      type: item?.type || 'website',
+    });
   },
 };

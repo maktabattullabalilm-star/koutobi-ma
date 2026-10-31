@@ -1,4 +1,6 @@
 import { supabase } from './supabase';
+import { DataError, asFetchError } from './dataError';
+import { IDENTITY_SHAPE } from './identity';
 
 /**
  * Empty shapes for every editable storefront section.
@@ -59,61 +61,69 @@ export const CONTENT_SHAPES = {
     specs_title: '',
     related_title: '',
   },
+  catalog: {
+    tagline: '',
+  },
+  cart: {
+    tagline: '',
+  },
+  checkout: {
+    cod_title: '',
+    cod_note: '',
+    delivery_note: '',
+  },
+  thankyou: {
+    message: '',
+    note: '',
+  },
   footer: {
     contact_title: '',
     contact_description: '',
     about: '',
+    shipping_note: '',
+    copyright: '',
   },
   announcement: {
     messages: [],
   },
-  brand: {
-    logo_url: '',
-    logo_mark: '',
-    logo_name: '',
-    logo_suffix: '',
-    contact_email: '',
-    primary_color: '#35724e',
-    primary_dark: '#2b5c40',
-    primary_darker: '#234b35',
-    primary_light: '#e8f2ec',
-    primary_pale: '#f4f9f5',
-    socials: [],
-  },
+  brand: { ...IDENTITY_SHAPE },
 };
-
-function hiddenSections() {
-  return Object.fromEntries(
-    Object.entries(CONTENT_SHAPES).map(([key, content]) => [key, { content: { ...content }, visible: false }])
-  );
-}
 
 /**
  * Live storefront content. Missing rows are hidden — never replaced with
- * bundled copy. A failed read hides everything instead of showing stale demo
- * content; the network guard and page-level errors explain what happened.
+ * bundled copy. A failed read THROWS (backlog 31): the UI shows a reload screen
+ * instead of pretending every section is simply hidden.
  */
 export async function getStorefrontContent() {
-  if (!supabase) return hiddenSections();
+  const sb = supabase;
+  if (!sb)
+    throw new DataError('fetch', 'تعذّر الاتصال بقاعدة البيانات — تحقّق من الإنترنت ثم أعد تحميل الصفحة');
+  let data;
   try {
-    const { data, error } = await supabase.from('storefront_content').select('key,content,visible');
-    if (error) throw error;
-    const rows = Object.fromEntries((data || []).map((row) => [row.key, row]));
-    return Object.fromEntries(
-      Object.entries(CONTENT_SHAPES).map(([key, shape]) => {
-        const row = rows[key];
-        return [
-          key,
-          {
-            content: { ...shape, ...(row?.content || {}) },
-            visible: row ? row.visible !== false : false,
-          },
-        ];
-      })
-    );
-  } catch {
-    return hiddenSections();
+    const result = await sb.from('storefront_content').select('key,content,visible');
+    if (result.error) throw result.error;
+    data = result.data;
+  } catch (error) {
+    throw asFetchError(error);
   }
+  const rows = Object.fromEntries((data || []).map((row) => [row.key, row]));
+  return Object.fromEntries(
+    Object.entries(CONTENT_SHAPES).map(([key, shape]) => {
+      const row = rows[key];
+      return [
+        key,
+        {
+          content: { ...shape, ...(row?.content || {}) },
+          visible: row ? row.visible !== false : false,
+        },
+      ];
+    })
+  );
+}
+
+/** Every section key that exists, so a brand-only row can be created safely. */
+export function sectionKeys() {
+  return Object.keys(CONTENT_SHAPES);
 }
 
 export async function adminSaveStorefrontContent(key, content, visible) {
@@ -121,4 +131,20 @@ export async function adminSaveStorefrontContent(key, content, visible) {
     .from('storefront_content')
     .upsert({ key, content, visible, updated_at: new Date().toISOString() }, { onConflict: 'key' });
   if (error) throw new Error(error.message || 'تعذّر حفظ المحتوى');
+}
+
+/**
+ * Read the raw brand JSON without the empty-shape merge. Used by the admin
+ * editor so a save only writes the fields the admin actually changed plus the
+ * current row (merge-on-save).
+ */
+export async function getBrandRow() {
+  if (!supabase) throw new DataError('fetch');
+  const { data, error } = await supabase
+    .from('storefront_content')
+    .select('content,visible')
+    .eq('key', 'brand')
+    .maybeSingle();
+  if (error) throw asFetchError(error);
+  return { content: data?.content || {}, visible: data?.visible !== false };
 }

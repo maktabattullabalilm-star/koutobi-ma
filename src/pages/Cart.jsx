@@ -3,6 +3,7 @@ import { useCart } from '../context/CartContext';
 import { formatPrice } from '../lib/format';
 import { generalInquiryLink } from '../lib/whatsapp';
 import { useSiteContact } from '../hooks/useSiteContact';
+import { useStorefrontContent } from '../hooks/useStorefrontContent';
 import BookCover from '../components/BookCover';
 import PackCover from '../components/PackCover';
 import { IconCart, IconClose, IconTruck } from '../components/icons';
@@ -12,6 +13,8 @@ import { Card } from '@/components/ui/card';
 export default function Cart() {
   const { items, remove, setQty, count, total } = useCart();
   const { whatsapp } = useSiteContact();
+  const cartSection = useStorefrontContent()?.cart;
+  const tagline = cartSection?.visible ? cartSection.content.tagline : '';
   const productPath = (item) => (item.product_type === 'bundle' ? `/pack/${item.id}` : `/book/${item.id}`);
 
   if (items.length === 0) {
@@ -46,7 +49,13 @@ export default function Cart() {
     <div className="container-x py-8">
       <h1 className="mb-1 text-2xl font-bold text-ink sm:text-3xl">سلة التسوق</h1>
       <p className="mb-6 text-sm text-soft">
-        لديك <bdi dir="ltr">{count}</bdi> منتج في السلة · الدفع عند الاستلام
+        لديك <bdi dir="ltr">{count}</bdi> منتج في السلة
+        {tagline ? (
+          <>
+            {' '}
+            · <span dir="auto">{tagline}</span>
+          </>
+        ) : null}
       </p>
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -91,7 +100,7 @@ export default function Cart() {
                   </div>
                   <button
                     onClick={() => remove(it.id)}
-                    className="rounded-md p-2.5 text-gray-500 transition hover:bg-rose-50 hover:text-danger"
+                    className="flex h-11 w-11 items-center justify-center rounded-md text-gray-500 transition hover:bg-rose-50 hover:text-danger"
                     aria-label={`إزالة ${it.title} من السلة`}
                   >
                     <IconClose width={16} height={16} />

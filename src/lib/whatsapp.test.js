@@ -3,6 +3,7 @@ import {
   adminOrderFollowupLink,
   checkoutOrderLink,
   generalInquiryLink,
+  setWhatsAppStoreName,
   thankYouConfirmLink,
 } from './whatsapp';
 
@@ -52,5 +53,14 @@ describe('whatsapp builders (backlog 22)', () => {
       NUMBER
     );
     expect(decodeURIComponent(admin.split('text=')[1])).toContain('الداء والدواء');
+  });
+
+  it('names the store once the identity provider loads it', () => {
+    setWhatsAppStoreName('مكتبة النور');
+    const text = decodeURIComponent(generalInquiryLink('question', NUMBER).split('text=')[1]);
+    expect(text).toContain('من مكتبة النور');
+    setWhatsAppStoreName('');
+    const neutral = decodeURIComponent(generalInquiryLink('question', NUMBER).split('text=')[1]);
+    expect(neutral).not.toContain('من ');
   });
 });

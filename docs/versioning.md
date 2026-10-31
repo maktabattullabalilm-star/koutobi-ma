@@ -19,27 +19,32 @@ MAJOR . MINOR . PATCH
 
 | Change | Bump | Example |
 | --- | --- | --- |
-| Fix or small feature | `PATCH` + 1 | `1.1.0` → `1.1.1` |
-| Big feature | `MINOR` + 1, `PATCH` → 0 | `1.1.4` → `1.2.0` |
-| New release | `MAJOR` + 1, `MINOR` and `PATCH` → 0 | `1.4.2` → `2.0.0` |
+| Any shipped fix, feature, or new admin section (default) | `PATCH` + 1 | `1.3.1` → `1.3.2` |
+| A release explicitly designated as a milestone | `MINOR` + 1, `PATCH` → 0 | `1.3.4` → `1.4.0` |
+| Redesign, breaking change, or hand-over | `MAJOR` + 1, `MINOR` and `PATCH` → 0 | `1.4.2` → `2.0.0` |
 
 **Bumping a number resets every number to its right to `0`.** Never bump more
 than one position per change.
 
 ### What counts as what
 
-- **PATCH — fix or small feature.** Bug fixes, CSP/header/ops tweaks, copy and
-  translation changes, a new field or button on an existing screen, dependency
-  and security patches, performance work that does not change behaviour.
-- **MINOR — big feature.** A new capability or module that a user would
-  describe as "the site can now do X": a new admin section, a new storefront
-  flow (offers, bundles, stock), a new integration, a new page type.
-- **MAJOR — new release.** A coordinated milestone: redesign, breaking data or
-  URL change, new product surface, or a hand-over to the owner. Announce it;
-  do not use MAJOR for routine work.
+- **PATCH — the default for everything we ship.** Bug fixes, CSP/header/ops
+  tweaks, copy and translation changes, a new field or button on an existing
+  screen, **a new admin section**, a new storefront flow (offers, bundles,
+  stock), a new integration, SEO work, responsiveness and performance work,
+  dependency and security patches. A feature being large or new to the user
+  does **not** make it MINOR.
+- **MINOR — a designated milestone only.** A release that the owner and the
+  developer agree in advance to name as a milestone (for example a whole new
+  sales channel or a new client product line). The size of the change is not
+  the criterion; the prior agreement is. Never use MINOR because a batch “feels
+  big”.
+- **MAJOR — a break in continuity.** A visual redesign, a breaking data or URL
+  change that clients must act on, a new product surface, or a hand-over to the
+  owner. Announce it; do not use MAJOR for routine work.
 
-If a change is hard to classify, it is a PATCH. Reserve MINOR for work that
-ships as a named feature.
+**If a change is hard to classify, it is a PATCH.** Most releases stay on the
+same MINOR line for a long time; that is expected and correct.
 
 ## When to bump
 
@@ -52,8 +57,8 @@ CI runs the same `verify` on every push and pull request.
 
 ## Checklist
 
-1. Pick the position: PATCH for a fix/small feature, MINOR for a big feature,
-   MAJOR for a new release.
+1. Pick the position: PATCH by default; MINOR only when a milestone was agreed
+   in advance; MAJOR for a redesign, breaking change or hand-over.
 2. Increment it by `1` and set everything to its right to `0`.
 3. Update **both** files to the same string:
    - `src/lib/version.js` → `APP_VERSION`
@@ -76,6 +81,8 @@ as the version bump — `changelog.test.js` fails if `APP_VERSION` has no entry.
 
 | Version | Date | Summary |
 | --- | --- | --- |
+| `1.3.3` | 2026-10-31 | Responsive pass: 44px touch targets, 16px mobile inputs, no 1024px nav overflow, WhatsApp float hidden on checkout/thank-you, no horizontal scroll at 360/768/1024/1440 |
+| `1.3.2` | 2026-10-31 | Per-library store identity edited in Admin → Settings (name, logo, SEO, icons, legal details), database-driven title/OG/manifest/robots/sitemap at the edge, explicit no-fallback load error, canonical `/pages/<slug>` URLs |
 | `1.3.1` | 2026-10-30 | Remove the duplicate clear «×» in search fields; footer «التصنيفات» lists main categories only |
 | `1.3.0` | 2026-10-30 | Admin-only «سجل التغييرات» page: every release grouped by version with date, type, notes and the current version highlighted |
 | `1.2.2` | 2026-10-30 | Arabic-aware storefront search (normalization, multi-word AND, metadata fields, relevance ranking), packs in results, and a catalog search field |

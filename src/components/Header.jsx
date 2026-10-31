@@ -106,7 +106,7 @@ export default function Header() {
           <Button
             variant="ghost"
             size="icon"
-            className="lg:hidden"
+            className="xl:hidden"
             onClick={() => setOpen(true)}
             aria-label="القائمة"
           >
@@ -115,7 +115,7 @@ export default function Header() {
 
           <StoreBrand compact />
 
-          <form onSubmit={submitSearch} role="search" className="mx-auto hidden w-full max-w-md lg:block">
+          <form onSubmit={submitSearch} role="search" className="mx-auto hidden w-full max-w-md xl:block">
             <SearchBox
               value={q}
               onChange={setQ}
@@ -124,8 +124,12 @@ export default function Header() {
             />
           </form>
 
-          <div className="ms-auto flex items-center gap-1.5 lg:ms-0">
-            <Link to="/cart" className="relative rounded-md p-2 text-ink hover:text-brand" aria-label="السلة">
+          <div className="ms-auto flex items-center gap-1.5 xl:ms-0">
+            <Link
+              to="/cart"
+              className="relative flex h-11 w-11 items-center justify-center rounded-md text-ink hover:text-brand"
+              aria-label="السلة"
+            >
               <IconCart />
               {count > 0 && (
                 <span className="absolute -top-0.5 -start-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[11px] font-bold text-white">
@@ -138,7 +142,7 @@ export default function Header() {
       </div>
 
       {/* nav row */}
-      <nav className="hidden border-t border-line/60 lg:block">
+      <nav className="hidden border-t border-line/60 xl:block">
         <div className="container-x flex flex-wrap items-center gap-1 py-1.5">
           <Link to="/catalog" className={navLink}>
             كل الكتب
@@ -193,7 +197,7 @@ export default function Header() {
 
       {/* mobile drawer */}
       <Sheet open={open} onOpenChange={setOpen}>
-        <SheetContent side="right" className="flex w-80 max-w-[85vw] flex-col p-0 lg:hidden">
+        <SheetContent side="right" className="flex w-80 max-w-[85vw] flex-col p-0 xl:hidden">
           <SheetHeader className="border-b border-line px-4 py-4 text-start">
             <div className="flex items-center justify-between">
               <SheetTitle className="text-lg font-bold">

@@ -15,8 +15,8 @@ Code comments still use the historical task numbers (`backlog 19`, `backlog 21`,
 
 | # | Task | Status | Size | Severity |
 |---|------|--------|------|----------|
-| 6 | [Full responsiveness pass](./06-responsiveness.md) | planned | M | UX |
-| 31 | [Store identity, SEO and no-fallback storefront](./31-store-identity-branding.md) | in_progress | L | multi-client blocker |
+| 6 | [Full responsiveness pass](./06-responsiveness.md) | done (1.3.3) | M | UX |
+| 31 | [Store identity, SEO and no-fallback storefront](./31-store-identity-branding.md) | done (1.3.2) | L | multi-client blocker |
 
 ## Completed (files removed)
 

@@ -173,10 +173,16 @@ describe('Settings (sensitive area, separate page)', () => {
     expect(await screen.findByText('الإعدادات ⚙️')).toBeTruthy();
     expect(await screen.findByText('أمان الحساب')).toBeTruthy();
     expect(await screen.findByText(/تغيير كلمة المرور/)).toBeTruthy();
+    // Store settings live on their own tab now.
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: 'إعدادات المتجر' }));
     expect(await screen.findByText(/إظهار الكمية \(افتراضي\)/)).toBeTruthy();
     expect(await screen.findByText(/عدد الكتب في الصف/)).toBeTruthy();
-    expect(await screen.findByText('إعدادات المتجر')).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'إعدادات المتجر' })).toBeTruthy();
+    // Identity moved here from the content editor.
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: 'الهوية والعلامة' }));
+    expect(await screen.findByText('هوية المتجر')).toBeTruthy();
     // 2FA enroll CTA (no factor enrolled in mock)
+    fireEvent.mouseDown(await screen.findByRole('tab', { name: 'الحساب والأمان' }));
     expect(await screen.findByText(/تفعيل بخطوتين/)).toBeTruthy();
   });
 });

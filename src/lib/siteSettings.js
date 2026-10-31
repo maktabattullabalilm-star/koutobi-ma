@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { DataError, asFetchError } from './dataError';
 
 export const PHONE_SETTING_KEY = 'phone_number';
 export const WHATSAPP_SETTING_KEY = 'whatsapp_number';
@@ -61,44 +62,47 @@ export function formatPhoneDisplay(value, fallbackDisplay = '') {
 
 /**
  * Public storefront read of both contact numbers. Returns empty strings when
- * the store has not configured them — callers must hide the related links.
+ * the store has not configured them — that is "not configured", not a failure.
+ * A failed read THROWS so the UI can show a reload screen instead of silently
+ * hiding the contact links as if the store had none.
  */
 export async function getSiteContacts() {
-  const empty = { phone: '', whatsapp: '' };
-  if (!supabase) return empty;
+  const sb = supabase;
+  if (!sb) throw new DataError('fetch');
+  let data;
   try {
-    const { data, error } = await supabase
+    const result = await sb
       .from('app_settings')
       .select('key,value')
       .in('key', [PHONE_SETTING_KEY, WHATSAPP_SETTING_KEY]);
-    if (error || !data) return empty;
-    const byKey = Object.fromEntries(data.map((r) => [r.key, r.value]));
-    const phoneRaw = normalizeContactDigits(byKey[PHONE_SETTING_KEY]);
-    const whatsappRaw = normalizeContactDigits(byKey[WHATSAPP_SETTING_KEY]);
-    return {
-      phone: phoneRaw ? toPhoneDigits(phoneRaw) : '',
-      whatsapp: whatsappRaw ? toWhatsAppDigits(whatsappRaw) : '',
-    };
-  } catch {
-    return empty;
+    if (result.error) throw result.error;
+    data = result.data;
+  } catch (error) {
+    throw asFetchError(error);
   }
+  const byKey = Object.fromEntries((data || []).map((r) => [r.key, r.value]));
+  const phoneRaw = normalizeContactDigits(byKey[PHONE_SETTING_KEY]);
+  const whatsappRaw = normalizeContactDigits(byKey[WHATSAPP_SETTING_KEY]);
+  return {
+    phone: phoneRaw ? toPhoneDigits(phoneRaw) : '',
+    whatsapp: whatsappRaw ? toWhatsAppDigits(whatsappRaw) : '',
+  };
 }
 
 /**
- * Public storefront read of the books-per-row setting. Falls back to 4 so a
- * missing row or a DB hiccup never breaks the layout.
+ * Public storefront read of the books-per-row setting. A missing row means the
+ * store kept the default grid; a failed read throws.
  */
 export async function getBooksPerRow() {
-  if (!supabase) return DEFAULT_BOOKS_PER_ROW;
+  const sb = supabase;
+  if (!sb) throw new DataError('fetch');
+  let data;
   try {
-    const { data, error } = await supabase
-      .from('app_settings')
-      .select('value')
-      .eq('key', BOOKS_PER_ROW_KEY)
-      .maybeSingle();
-    if (error) return DEFAULT_BOOKS_PER_ROW;
-    return parseBooksPerRow(data?.value);
-  } catch {
-    return DEFAULT_BOOKS_PER_ROW;
+    const result = await sb.from('app_settings').select('value').eq('key', BOOKS_PER_ROW_KEY).maybeSingle();
+    if (result.error) throw result.error;
+    data = result.data;
+  } catch (error) {
+    throw asFetchError(error);
   }
+  return parseBooksPerRow(data?.value);
 }

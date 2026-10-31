@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { supabase, supabaseErrorHint } from '../../lib/supabase';
 import { challengeFactor, getVerifiedTotpFactor, verifyFactorCode } from '../../lib/mfa';
-import { useStorefrontContent } from '../../hooks/useStorefrontContent';
+import { useStoreIdentity } from '../../hooks/useStoreIdentity';
+import { InlineDataError } from '../../components/StoreDataError';
 import { useToast } from '../../components/Toast';
 import { Spinner } from '@/components/ui/spinner';
 import { Button } from '@/components/ui/button';
@@ -16,11 +17,12 @@ export default function AdminLogin() {
   const { supabaseEnabled, session, isAdmin, loading, signIn, signOut } = useAuth();
   const { show } = useToast();
   const navigate = useNavigate();
-  const brand = useStorefrontContent()?.brand?.content;
-  const storeName = [brand?.logo_name, brand?.logo_suffix]
-    .map((part) => String(part || '').trim())
-    .filter(Boolean)
-    .join(' ');
+  const { identity: brand, status: storeStatus, reload: reloadStore } = useStoreIdentity();
+  const storeName =
+    [brand?.logo_name, brand?.logo_suffix]
+      .map((part) => String(part || '').trim())
+      .filter(Boolean)
+      .join(' ') || String(brand?.site_name || '').trim();
   const brandMark = String(brand?.logo_mark || '').trim() || storeName.charAt(0);
 
   // Invite-only: no public signup on /admin. New admins are created
@@ -237,6 +239,12 @@ export default function AdminLogin() {
             {storeName ? `لوحة تحكم ${storeName}` : 'تسجيل الدخول إلى لوحة التحكم'}
           </p>
         </div>
+
+        {storeStatus === 'error' && (
+          <div className="mb-4">
+            <InlineDataError onRetry={reloadStore} />
+          </div>
+        )}
 
         <Card className="border-line shadow-card">
           <CardHeader>

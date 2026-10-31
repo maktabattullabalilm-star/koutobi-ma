@@ -67,10 +67,6 @@ const EMPTY = {
   is_active: true,
 };
 
-const FALLBACK_PAPER = ['ورق أصفر (شامواه)', 'ورق أبيض'];
-const FALLBACK_BINDING = ['تجليد فني', 'تجليد عادي'];
-const FALLBACK_SIZES = ['17×24 سم', '14×20 سم', '12×17 سم', '24×17 سم'];
-
 const FORM_TABS = [
   { id: 'sec-info', label: 'المعلومات' },
   { id: 'sec-edition', label: 'بيانات الطبعة' },
@@ -142,19 +138,22 @@ export default function BookForm() {
       .then(([c, p, b, s, a, publishersList]) => {
         const categoryRows = normalizeCategoryRows(c);
         setCats(categoryRows);
-        setPaperOpts(p.length ? p : FALLBACK_PAPER);
-        setBindingOpts(b.length ? b : FALLBACK_BINDING);
-        setSizeOpts(s.length ? s : FALLBACK_SIZES);
+        setPaperOpts(p);
+        setBindingOpts(b);
+        setSizeOpts(s);
         setAuthors(a);
         setPublishers(publishersList);
       })
-      .catch(() => {
+      .catch((err) => {
+        // No invented option lists: the form stays usable with free text and
+        // tells the admin the database read failed.
         setCats([]);
-        setPaperOpts(FALLBACK_PAPER);
-        setBindingOpts(FALLBACK_BINDING);
-        setSizeOpts(FALLBACK_SIZES);
+        setPaperOpts([]);
+        setBindingOpts([]);
+        setSizeOpts([]);
         setAuthors([]);
         setPublishers([]);
+        show(err?.message || 'تعذّر تحميل خيارات الكتاب — تحقّق من الاتصال وأعد المحاولة', 'error');
       });
 
     if (!isEdit) {
@@ -407,7 +406,7 @@ export default function BookForm() {
           <a
             key={t.id}
             href={`#${t.id}`}
-            className="whitespace-nowrap rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-soft ring-1 ring-inset ring-line transition hover:text-brand hover:ring-brand/40"
+            className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-white px-4 py-1.5 text-xs font-semibold text-soft ring-1 ring-inset ring-line transition hover:text-brand hover:ring-brand/40"
           >
             {t.label}
           </a>

@@ -24,7 +24,7 @@ export function reportError(err, context = '') {
     at: new Date().toISOString(),
   };
   if (!ENDPOINT) {
-    console.error('[koutobi]', payload.message, context ? `(${payload.context})` : '');
+    console.error('[store]', payload.message, context ? `(${payload.context})` : '');
     return;
   }
   try {

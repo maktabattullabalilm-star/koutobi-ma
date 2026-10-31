@@ -1,10 +1,18 @@
+import { useLocation } from 'react-router-dom';
 import { generalInquiryLink } from '../lib/whatsapp';
 import { useSiteContact } from '../hooks/useSiteContact';
 import { IconWhatsApp } from './icons';
 
+/**
+ * Hidden on checkout/thank-you: those pages already expose a WhatsApp action,
+ * and the fixed bubble would sit on top of the full-width confirm button.
+ */
+const HIDDEN_PATHS = ['/checkout', '/thank-you'];
+
 export default function WhatsAppFloat() {
   const { whatsapp } = useSiteContact();
-  if (!whatsapp) return null;
+  const { pathname } = useLocation();
+  if (!whatsapp || HIDDEN_PATHS.some((path) => pathname.startsWith(path))) return null;
   return (
     <a
       href={generalInquiryLink('question', whatsapp)}

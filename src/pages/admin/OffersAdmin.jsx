@@ -22,7 +22,7 @@ const emptyCoupon = {
 };
 
 function randomCode() {
-  return `KOUTOBI-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+  return `SAVE-${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
 }
 
 export default function OffersAdmin() {
@@ -292,7 +292,7 @@ export default function OffersAdmin() {
                   dir="ltr"
                   value={coupon.code}
                   onChange={(e) => setCoupon({ ...coupon, code: e.target.value.toUpperCase() })}
-                  placeholder="KOUTOBI-10"
+                  placeholder="SAVE-10"
                 />
                 <Button
                   type="button"

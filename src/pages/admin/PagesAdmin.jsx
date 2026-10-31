@@ -151,7 +151,7 @@ export default function PagesAdmin() {
                   )}
                 </span>
                 <span dir="ltr" className="mt-1 block truncate text-start font-mono text-[11px] text-soft">
-                  /{page.slug}
+                  /pages/{page.slug}
                 </span>
               </button>
             ))}

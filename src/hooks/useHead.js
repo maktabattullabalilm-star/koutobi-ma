@@ -1,15 +1,16 @@
 import { useEffect } from 'react';
+import { identityTitle } from '../lib/identity';
+import { useOptionalStoreIdentity } from './useStoreIdentity';
 
 /**
- * Minimal per-route head manager (backlog 19). No dependency —
- * sets title + meta + canonical, restores defaults on unmount.
+ * Per-route head manager (backlog 19 + 31). The store name, description, image,
+ * colours and icons come from the database identity — there are no bundled
+ * defaults. When identity is unavailable the page is inside the storefront gate
+ * (error screen), so head values are simply not written.
  */
-const SITE_NAME = 'مكتبة الكتب الإسلامية';
-const DEFAULT_TITLE = SITE_NAME;
-const DEFAULT_DESC = 'مكتبة إلكترونية للكتب العربية والإسلامية';
 
 function upsertMeta(attr, key, content) {
-  if (content == null) return null;
+  if (content == null || content === '') return null;
   let el = document.head.querySelector(`meta[${attr}="${key}"]`);
   if (!el) {
     el = document.createElement('meta');
@@ -20,24 +21,59 @@ function upsertMeta(attr, key, content) {
   return el;
 }
 
-export function useHead({ title, description, image, path } = {}) {
+function upsertLink(rel, href, extra = {}) {
+  if (!href) return null;
+  let el = document.head.querySelector(`link[rel="${rel}"]`);
+  if (!el) {
+    el = document.createElement('link');
+    el.setAttribute('rel', rel);
+    document.head.appendChild(el);
+  }
+  el.setAttribute('href', href);
+  for (const [key, value] of Object.entries(extra)) el.setAttribute(key, value);
+  return el;
+}
+
+function upsertJsonLd(id, data) {
+  let el = document.head.querySelector(`script[data-store-jsonld="${id}"]`);
+  if (!el) {
+    el = document.createElement('script');
+    el.type = 'application/ld+json';
+    el.setAttribute('data-store-jsonld', id);
+    document.head.appendChild(el);
+  }
+  el.textContent = JSON.stringify(data);
+  return el;
+}
+
+export function useHead({ title, description, image, path, type = 'website' } = {}) {
+  const identity = useOptionalStoreIdentity()?.identity;
+
   useEffect(() => {
+    if (!identity) return undefined;
     const prevTitle = document.title;
-    const fullTitle = title ? `${title} | ${SITE_NAME}` : DEFAULT_TITLE;
+    const fullTitle = identityTitle(identity, title);
     document.title = fullTitle;
 
     const created = [];
-    const desc = description || DEFAULT_DESC;
+    const desc = description || identity.meta_description || '';
+    const ogImage = image || identity.og_image_url || '';
+
     created.push(upsertMeta('name', 'description', desc));
     created.push(upsertMeta('property', 'og:title', fullTitle));
     created.push(upsertMeta('property', 'og:description', desc));
+    created.push(upsertMeta('property', 'og:type', type));
+    created.push(upsertMeta('property', 'og:site_name', identity.site_name));
+    created.push(upsertMeta('property', 'og:locale', 'ar_MA'));
+    created.push(upsertMeta('name', 'twitter:card', ogImage ? 'summary_large_image' : 'summary'));
+    created.push(upsertMeta('name', 'theme-color', identity.primary_color));
 
     const origin = window.location.origin;
     const url = origin + (path || window.location.pathname);
     created.push(upsertMeta('property', 'og:url', url));
-    if (image) {
-      created.push(upsertMeta('property', 'og:image', image));
-      created.push(upsertMeta('name', 'twitter:card', 'summary_large_image'));
+    if (ogImage) {
+      created.push(upsertMeta('property', 'og:image', ogImage));
+      created.push(upsertMeta('name', 'twitter:image', ogImage));
     }
 
     let canonical = document.head.querySelector('link[rel="canonical"]');
@@ -50,13 +86,38 @@ export function useHead({ title, description, image, path } = {}) {
     }
     canonical.setAttribute('href', url);
 
+    created.push(upsertLink('icon', identity.favicon_url, { type: 'image/png' }));
+    created.push(upsertLink('apple-touch-icon', identity.apple_touch_icon_url));
+
+    const jsonLd = upsertJsonLd('store', {
+      '@context': 'https://schema.org',
+      '@type': 'BookStore',
+      name: identity.site_name,
+      description: identity.meta_description,
+      url: origin,
+      image: identity.og_image_url || undefined,
+      telephone: undefined,
+      address: identity.address
+        ? {
+            '@type': 'PostalAddress',
+            streetAddress: identity.address,
+            addressLocality: identity.city || undefined,
+            addressCountry: 'MA',
+          }
+        : undefined,
+      legalName: identity.legal_name || undefined,
+      currenciesAccepted: 'MAD',
+      paymentAccepted: 'Cash on Delivery',
+      inLanguage: 'ar',
+      openingHours: identity.opening_hours || undefined,
+    });
+
     return () => {
       document.title = prevTitle;
       for (const el of created) el?.remove();
+      jsonLd?.remove();
       if (hadCanonical && prevCanonical) canonical.setAttribute('href', prevCanonical);
       else if (!hadCanonical) canonical.remove();
     };
-  }, [title, description, image, path]);
+  }, [identity, title, description, image, path, type]);
 }
-
-export const SITE_DEFAULTS = { title: DEFAULT_TITLE, description: DEFAULT_DESC };

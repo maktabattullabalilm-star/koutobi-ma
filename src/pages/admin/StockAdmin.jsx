@@ -170,7 +170,7 @@ export default function StockAdmin() {
       const [bookRows, movementRows, categoryList] = await Promise.all([
         adminGetBooks(),
         adminGetStockMovements({ limit: 100 }),
-        getCategoriesForForm().catch(() => []),
+        getCategoriesForForm(),
       ]);
       setBooks(bookRows);
       setLatestMovements(movementRows);
@@ -187,14 +187,7 @@ export default function StockAdmin() {
     if (focused) setQuery(focused.title_ar);
   }, [books, focusBookId]);
 
-  const fallbackCategories = useMemo(
-    () => [...new Set((books || []).map((book) => book.category).filter(Boolean))].sort(),
-    [books]
-  );
-  const catRows = useMemo(
-    () => normalizeCategoryRows(categoryRows.length ? categoryRows : fallbackCategories),
-    [categoryRows, fallbackCategories]
-  );
+  const catRows = useMemo(() => normalizeCategoryRows(categoryRows), [categoryRows]);
   const catOptions = useMemo(() => flattenCategoryTree(buildCategoryTree(catRows)), [catRows]);
   const catScope = useMemo(
     () => new Map(catRows.map((row) => [row.name_ar, categoryScopeNames(catRows, row.name_ar)])),
@@ -365,7 +358,7 @@ export default function StockAdmin() {
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = 'koutobi-stock.csv';
+    anchor.download = 'stock.csv';
     anchor.click();
     URL.revokeObjectURL(url);
   };

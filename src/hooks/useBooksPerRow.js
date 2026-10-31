@@ -1,36 +1,10 @@
-import { useEffect, useState } from 'react';
-import { DEFAULT_BOOKS_PER_ROW, getBooksPerRow, parseBooksPerRow } from '../lib/siteSettings';
+import { DEFAULT_BOOKS_PER_ROW } from '../lib/siteSettings';
+import { useOptionalStoreIdentity } from './useStoreIdentity';
 
-const STORAGE_KEY = 'koutobi:books_per_row';
-
-/** Read the last value synchronously so the first paint uses the right grid. */
-function cachedBooksPerRow() {
-  if (typeof window === 'undefined') return DEFAULT_BOOKS_PER_ROW;
-  try {
-    return parseBooksPerRow(window.localStorage.getItem(STORAGE_KEY));
-  } catch {
-    return DEFAULT_BOOKS_PER_ROW;
-  }
-}
-
+/**
+ * Grid width for the book lists. Read once by `StoreIdentityProvider`; the
+ * default 4 is a layout constant, not store information.
+ */
 export function useBooksPerRow() {
-  const [booksPerRow, setBooksPerRow] = useState(cachedBooksPerRow);
-
-  useEffect(() => {
-    let alive = true;
-    getBooksPerRow().then((value) => {
-      if (!alive) return;
-      setBooksPerRow(value);
-      try {
-        window.localStorage.setItem(STORAGE_KEY, String(value));
-      } catch {
-        // private mode / storage disabled — the DB value still applies
-      }
-    });
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  return booksPerRow;
+  return useOptionalStoreIdentity()?.booksPerRow ?? DEFAULT_BOOKS_PER_ROW;
 }

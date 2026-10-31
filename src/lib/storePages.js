@@ -1,12 +1,16 @@
 import { supabase } from './supabase';
+import { DataError, asFetchError } from './dataError';
 
 export const RESERVED_PAGE_SLUGS = new Set([
   'admin',
   'catalog',
+  'packs',
   'book',
+  'pack',
   'cart',
   'checkout',
   'thank-you',
+  'pages',
   'reset-password',
   'favicon',
   'robots',
@@ -47,25 +51,27 @@ export async function adminGetStorePages() {
 }
 
 export async function getVisibleStorePages() {
-  if (!supabase) return [];
-  const { data, error } = await supabase
+  const sb = supabase;
+  if (!sb) throw new DataError('fetch');
+  const { data, error } = await sb
     .from('store_pages')
     .select('slug,title')
     .eq('is_visible', true)
     .order('title');
-  if (error) return [];
+  if (error) throw asFetchError(error);
   return data || [];
 }
 
 export async function getStorePage(slug) {
-  if (!supabase) return null;
-  const { data, error } = await supabase
+  const sb = supabase;
+  if (!sb) throw new DataError('fetch');
+  const { data, error } = await sb
     .from('store_pages')
     .select('slug,title,meta_description,content_markdown,is_visible')
     .eq('slug', normalizePageSlug(slug))
     .eq('is_visible', true)
     .maybeSingle();
-  if (error) return null;
+  if (error) throw asFetchError(error);
   return data || null;
 }
 

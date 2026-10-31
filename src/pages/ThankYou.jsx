@@ -4,6 +4,7 @@ import { formatPrice } from '../lib/format';
 import { STORAGE_KEYS } from '../lib/constants';
 import { thankYouConfirmLink } from '../lib/whatsapp';
 import { useSiteContact } from '../hooks/useSiteContact';
+import { useStorefrontContent } from '../hooks/useStorefrontContent';
 import { IconWhatsApp } from '../components/icons';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -11,6 +12,8 @@ import { Card } from '@/components/ui/card';
 export default function ThankYou() {
   const [order, setOrder] = useState(null);
   const { whatsapp } = useSiteContact();
+  const thanksSection = useStorefrontContent()?.thankyou;
+  const thanksCopy = thanksSection?.visible ? thanksSection.content : null;
 
   useEffect(() => {
     try {
@@ -46,9 +49,15 @@ export default function ThankYou() {
       </span>
 
       <h1 className="mt-5 text-2xl font-bold text-ink sm:text-3xl">شكراً لك! تم استلام طلبك</h1>
-      <p className="mx-auto mt-2 max-w-md text-sm leading-7 text-soft">
-        سيصلك اتصال من فريقنا لتأكيد الطلب وتحديد التفاصيل.
+      <p dir="auto" className="mx-auto mt-2 max-w-md text-sm leading-7 text-soft">
+        {thanksCopy?.message || 'سيصلك اتصال من فريقنا لتأكيد الطلب وتحديد التفاصيل.'}
       </p>
+
+      {thanksCopy?.note && (
+        <p dir="auto" className="mx-auto mt-2 max-w-md text-xs leading-6 text-soft">
+          {thanksCopy.note}
+        </p>
+      )}
 
       {orderId && (
         <Card className="mx-auto mt-6 inline-flex flex-row items-center gap-2 border-line/70 bg-gray-50 px-5 py-3 text-sm">

@@ -203,11 +203,15 @@ export default function HeroCarousel({ slides = [], books = [] }) {
                 aria-selected={dotIndex === currentIndex}
                 aria-label={`الشريحة ${dotIndex + 1}: ${item.title || item.badge}`}
                 onClick={() => setIndex(dotIndex)}
-                className={`h-2.5 rounded-full transition-all ${dotIndex === currentIndex ? 'w-6' : 'w-2.5'}`}
-                style={{
-                  backgroundColor: dotIndex === currentIndex ? theme.accent : theme.border,
-                }}
-              />
+                className="flex h-11 items-center justify-center px-1"
+              >
+                <span
+                  className={`block h-2.5 rounded-full transition-all ${dotIndex === currentIndex ? 'w-6' : 'w-2.5'}`}
+                  style={{
+                    backgroundColor: dotIndex === currentIndex ? theme.accent : theme.border,
+                  }}
+                />
+              </button>
             ))}
           </div>
           <button

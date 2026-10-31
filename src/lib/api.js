@@ -1,12 +1,13 @@
 import { supabase } from './supabase';
 import { normalizeBook } from './format';
 import { HIDDEN_EDITION_SPECS_KEY, buildCategoryTree, parseHiddenEditionSpecs } from './catalog';
+import { DataError, asFetchError } from './dataError';
 
 const NOT_CONFIGURED = 'تعذّر الاتصال بقاعدة البيانات — تحقّق من الإنترنت ثم أعد تحميل الصفحة';
 
 // ---------- Catalog (customer side) ----------
 
-/** Attach ordered gallery rows to books. Fails open: covers keep working. */
+/** Attach ordered gallery rows to books. A failed read throws (no silent gap). */
 async function attachImages(books) {
   const sb = supabase;
   if (!sb || !books.length) return books;
@@ -19,14 +20,14 @@ async function attachImages(books) {
         books.map((b) => b.id)
       )
       .order('position', { ascending: true });
-    if (error || !data) return books;
+    if (error) throw error;
     const byBook = {};
-    data.forEach((img) => {
+    (data || []).forEach((img) => {
       (byBook[img.book_id] = byBook[img.book_id] || []).push(img);
     });
     return books.map((b) => ({ ...b, images: byBook[b.id] || [] }));
-  } catch {
-    return books;
+  } catch (error) {
+    throw asFetchError(error);
   }
 }
 
@@ -67,7 +68,7 @@ function normalizeBundle(row) {
 
 export async function getBundles() {
   const sb = supabase;
-  if (!sb) return [];
+  if (!sb) throw new DataError('fetch');
   const now = new Date().toISOString();
   const { data, error } = await sb
     .from('bundle_offers')
@@ -106,19 +107,18 @@ export async function getBook(id) {
 
 export async function getCategories() {
   const sb = supabase;
-  if (!sb) return [];
+  if (!sb) throw new DataError('fetch');
   try {
     const [{ data: cats, error: catsErr }, { data: books, error: booksErr }] = await Promise.all([
       sb.from('categories').select('id, name_ar, slug, parent_id, sort').order('sort', { ascending: true }),
       sb.from('books').select('category').eq('is_active', true),
     ]);
-    if (catsErr || !cats) return [];
+    if (catsErr) throw catsErr;
+    if (booksErr) throw booksErr;
     const counts = {};
-    if (!booksErr && books) {
-      books.forEach((b) => {
-        if (b.category) counts[b.category] = (counts[b.category] || 0) + 1;
-      });
-    }
+    (books || []).forEach((b) => {
+      if (b.category) counts[b.category] = (counts[b.category] || 0) + 1;
+    });
     // Flat display order (depth-first) with direct and subtree counts.
     const decorate = (nodes, depth) =>
       nodes.flatMap((node) => {
@@ -139,25 +139,25 @@ export async function getCategories() {
         ];
       });
     return decorate(buildCategoryTree(cats), 0);
-  } catch {
-    return [];
+  } catch (error) {
+    throw asFetchError(error);
   }
 }
 
-/** Public read of the edition specs hidden from the book page. Fails open. */
+/** Public read of the edition specs hidden from the book page. Missing row = none. */
 export async function getHiddenEditionSpecs() {
   const sb = supabase;
-  if (!sb) return [];
+  if (!sb) throw new DataError('fetch');
   try {
     const { data, error } = await sb
       .from('app_settings')
       .select('value')
       .eq('key', HIDDEN_EDITION_SPECS_KEY)
       .maybeSingle();
-    if (error) return [];
+    if (error) throw error;
     return parseHiddenEditionSpecs(data?.value);
-  } catch {
-    return [];
+  } catch (error) {
+    throw asFetchError(error);
   }
 }
 
@@ -166,20 +166,20 @@ export async function getRelatedBooks(book, limit = 4) {
   return all.filter((b) => b.id !== book.id).slice(0, limit);
 }
 
-/** Public storefront read of the quantity-visibility default. Fails open. */
+/** Public storefront read of the quantity-visibility default. Missing row = hide. */
 export async function getShowQtyDefault() {
   const sb = supabase;
-  if (!sb) return 'hide';
+  if (!sb) throw new DataError('fetch');
   try {
     const { data, error } = await sb
       .from('app_settings')
       .select('value')
       .eq('key', 'show_quantity_default')
       .maybeSingle();
-    if (error) return 'hide';
+    if (error) throw error;
     return data?.value === 'show' ? 'show' : 'hide';
-  } catch {
-    return 'hide';
+  } catch (error) {
+    throw asFetchError(error);
   }
 }
 

@@ -3,7 +3,8 @@ import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
 import { APP_VERSION } from '../../lib/version';
-import { useStorefrontContent } from '../../hooks/useStorefrontContent';
+import { useStoreIdentity } from '../../hooks/useStoreIdentity';
+import { InlineDataError } from '../../components/StoreDataError';
 import { Spinner } from '@/components/ui/spinner';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -40,11 +41,12 @@ export default function AdminLayout() {
   const { show } = useToast();
   const navigate = useNavigate();
   const [drawer, setDrawer] = useState(false);
-  const storeBrand = useStorefrontContent()?.brand?.content;
-  const storeName = [storeBrand?.logo_name, storeBrand?.logo_suffix]
-    .map((part) => String(part || '').trim())
-    .filter(Boolean)
-    .join(' ');
+  const { status: storeStatus, identity: storeBrand, reload: reloadStore } = useStoreIdentity();
+  const storeName =
+    [storeBrand?.logo_name, storeBrand?.logo_suffix]
+      .map((part) => String(part || '').trim())
+      .filter(Boolean)
+      .join(' ') || String(storeBrand?.site_name || '').trim();
   const storeMark = String(storeBrand?.logo_mark || '').trim() || storeName.charAt(0) || 'ل';
 
   const active = ({ isActive }) =>
@@ -171,6 +173,11 @@ export default function AdminLayout() {
         </div>
 
         <main className="mx-auto w-full max-w-5xl flex-1 p-4 md:p-8">
+          {storeStatus === 'error' && (
+            <div className="mb-4">
+              <InlineDataError onRetry={reloadStore} />
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

@@ -4,17 +4,23 @@ import Header from './Header';
 import Footer from './Footer';
 import WhatsAppFloat from './WhatsAppFloat';
 import CookieConsent from './CookieConsent';
-import { useStorefrontContent } from '../hooks/useStorefrontContent';
+import { StoreBootScreen, StoreDataError, StoreNotConfigured } from './StoreDataError';
+import { useStoreIdentity } from '../hooks/useStoreIdentity';
 
 export default function StoreLayout() {
-  const brand = useStorefrontContent()?.brand?.content;
+  const { status, identity, reload, configured } = useStoreIdentity();
+
+  if (status === 'loading') return <StoreBootScreen />;
+  if (status === 'error') return <StoreDataError onReload={reload} />;
+  if (!configured) return <StoreNotConfigured />;
+
   // CSS declares the neutral palette; only DB-provided colours override it.
   const theme = {};
-  if (brand?.primary_color) theme['--color-brand'] = brand.primary_color;
-  if (brand?.primary_dark) theme['--color-brand-dark'] = brand.primary_dark;
-  if (brand?.primary_darker) theme['--color-brand-darker'] = brand.primary_darker;
-  if (brand?.primary_light) theme['--color-brand-light'] = brand.primary_light;
-  if (brand?.primary_pale) theme['--color-brand-pale'] = brand.primary_pale;
+  if (identity?.primary_color) theme['--color-brand'] = identity.primary_color;
+  if (identity?.primary_dark) theme['--color-brand-dark'] = identity.primary_dark;
+  if (identity?.primary_darker) theme['--color-brand-darker'] = identity.primary_darker;
+  if (identity?.primary_light) theme['--color-brand-light'] = identity.primary_light;
+  if (identity?.primary_pale) theme['--color-brand-pale'] = identity.primary_pale;
   return (
     <div className="flex min-h-screen flex-col" style={theme}>
       <a
