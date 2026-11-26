@@ -32,6 +32,12 @@ function builder(table) {
     in(...a) {
       return b._push('in', a);
     },
+    contains(...a) {
+      return b._push('contains', a);
+    },
+    overlaps(...a) {
+      return b._push('overlaps', a);
+    },
     insert(...a) {
       return b._push('insert', a);
     },
@@ -78,6 +84,7 @@ const ROWS = [
     id: '1',
     title_ar: 'الداء والدواء',
     category: 'الرقائق والأخلاق',
+    categories: ['الرقائق والأخلاق'],
     price: '70.00',
     old_price: '85.00',
     stock_qty: 10,
@@ -88,6 +95,7 @@ const ROWS = [
     id: '2',
     title_ar: 'حصن المسلم',
     category: 'الأذكار والأدعية',
+    categories: ['الأذكار والأدعية'],
     price: '15.00',
     old_price: null,
     stock_qty: 10,
@@ -127,16 +135,19 @@ describe('getBooks (live)', () => {
 
   it('applies category filter except for "all"', async () => {
     await getBooks({ category: 'الرقائق والأخلاق' });
-    expect(callsFor('books', 'eq')).toContainEqual(['category', 'الرقائق والأخلاق']);
+    expect(callsFor('books', 'contains')).toContainEqual(['categories', ['الرقائق والأخلاق']]);
     state.calls = [];
     await getBooks({ category: 'all' });
-    expect(callsFor('books', 'eq')).not.toContainEqual(['category', 'all']);
+    expect(callsFor('books', 'contains')).toHaveLength(0);
   });
 
-  it('scopes by a whole category subtree with .in', async () => {
+  it('scopes by a whole category subtree with .overlaps', async () => {
     await getBooks({ categories: ['الأذكار والأدعية', 'الأذكار اليومية'] });
-    expect(callsFor('books', 'in')).toContainEqual(['category', ['الأذكار والأدعية', 'الأذكار اليومية']]);
-    expect(callsFor('books', 'eq')).not.toContainEqual(['category', 'الأذكار والأدعية']);
+    expect(callsFor('books', 'overlaps')).toContainEqual([
+      'categories',
+      ['الأذكار والأدعية', 'الأذكار اليومية'],
+    ]);
+    expect(callsFor('books', 'contains')).toHaveLength(0);
   });
 
   it('searches title OR author with a trimmed needle', async () => {
@@ -178,7 +189,10 @@ describe('getCategories (live)', () => {
   });
 
   it('rolls child counts into the parent total', async () => {
-    state.tables.books = [...ROWS, { ...ROWS[1], id: '3', category: 'الأذكار اليومية' }];
+    state.tables.books = [
+      ...ROWS,
+      { ...ROWS[1], id: '3', category: 'الأذكار اليومية', categories: ['الأذكار اليومية'] },
+    ];
     const cats = await getCategories();
     const parent = cats.find((c) => c.name === 'الأذكار والأدعية');
     expect(parent).toMatchObject({ count: 1, totalCount: 2, childCount: 1 });

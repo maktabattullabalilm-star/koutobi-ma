@@ -34,6 +34,7 @@ then open **http://localhost:8888** — same site, plus the
 - [ ] Header search: a query with no match says «لا توجد نتائج مطابقة»; the same suggestions work
       inside the mobile drawer and the drawer closes after choosing a book
 - [ ] Category chips filter the grid; sorting changes the order
+- [ ] A book assigned to several categories appears under each of them; its card shows the primary category and its page lists them all
 - [ ] Book page: open a book — cover, price, discount, description, specs table, related books
 - [ ] A zero-stock book shows غير متوفر and its buttons are disabled (no qty-0 orders)
 - [ ] Add to cart → cart badge count goes up → `/cart` shows the item
@@ -103,6 +104,8 @@ your TEST order row must be there, with its items in `order_items`.
 
 - [ ] Login with your admin account lands in the dashboard (stats visible)
 - [ ] Orders board shows the TEST order → change its status → confirm it sticks after reload
+- [ ] Edit a book → «تصنيفات إضافية» → tick a second category → save → the book appears under both categories in the storefront, with the primary on its card
+- [ ] In that same form set عدد الصفحات to a large value (e.g. 500000) → save → reload → it persists
 - [ ] Books table lists the 5 books → edit one (change something small) → check it on the storefront
 - [ ] Upload a cover image on a book → save → check the new image on the storefront
       (uploads go to your R2 bucket — verify in Cloudflare Dashboard → R2 → `koutobi-ma`)

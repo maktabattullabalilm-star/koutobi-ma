@@ -39,7 +39,7 @@ async function attachImages(books) {
  */
 const SEARCH_INDEX_TTL = 5 * 60 * 1000;
 const SEARCH_INDEX_FIELDS =
-  'id, title_ar, subtitle_ar, author_ar, category, publisher_ar, isbn, cover_image, price, old_price, stock_qty, is_out_of_stock, created_at';
+  'id, title_ar, subtitle_ar, author_ar, category, categories, publisher_ar, isbn, cover_image, price, old_price, stock_qty, is_out_of_stock, created_at';
 let searchIndexCache = null;
 
 export async function getBookSearchIndex() {
@@ -75,8 +75,8 @@ export async function getBooks({ category, categories, q } = {}) {
   let query = sb.from('books').select('*').eq('is_active', true).order('created_at', { ascending: false });
 
   const scope = Array.isArray(categories) ? categories.filter(Boolean) : [];
-  if (scope.length) query = query.in('category', scope);
-  else if (category && category !== 'all') query = query.eq('category', category);
+  if (scope.length) query = query.overlaps('categories', scope);
+  else if (category && category !== 'all') query = query.contains('categories', [category]);
   if (q && q.trim()) {
     const needle = q.trim().replace(/[%_,]/g, '');
     query = query.or(`title_ar.ilike.%${needle}%,author_ar.ilike.%${needle}%`);
@@ -110,7 +110,7 @@ export async function getBundles() {
   const { data, error } = await sb
     .from('bundle_offers')
     .select(
-      '*, bundle_offer_books(book_id, books(title_ar, author_ar, cover_image, stock_qty, price, category))'
+      '*, bundle_offer_books(book_id, books(title_ar, author_ar, cover_image, stock_qty, price, category, categories))'
     )
     .eq('is_active', true)
     .or(`starts_at.is.null,starts_at.lte.${now}`)
@@ -148,13 +148,15 @@ export async function getCategories() {
   try {
     const [{ data: cats, error: catsErr }, { data: books, error: booksErr }] = await Promise.all([
       sb.from('categories').select('id, name_ar, slug, parent_id, sort').order('sort', { ascending: true }),
-      sb.from('books').select('category').eq('is_active', true),
+      sb.from('books').select('categories').eq('is_active', true),
     ]);
     if (catsErr) throw catsErr;
     if (booksErr) throw booksErr;
     const counts = {};
     (books || []).forEach((b) => {
-      if (b.category) counts[b.category] = (counts[b.category] || 0) + 1;
+      (b.categories || []).forEach((name) => {
+        if (name) counts[name] = (counts[name] || 0) + 1;
+      });
     });
     // Flat display order (depth-first) with direct and subtree counts.
     const decorate = (nodes, depth) =>
@@ -175,7 +177,12 @@ export async function getCategories() {
           ...children,
         ];
       });
-    return decorate(buildCategoryTree(cats), 0);
+    const result = decorate(buildCategoryTree(cats), 0);
+    // Distinct active-book total. Per-category counts overlap now that a book can
+    // belong to several categories, so the "all" chip uses this instead. Kept
+    // non-enumerable so the array stays a plain list for consumers and tests.
+    Object.defineProperty(result, 'totalBooks', { value: (books || []).length, enumerable: false });
+    return result;
   } catch (error) {
     throw asFetchError(error);
   }
@@ -199,7 +206,14 @@ export async function getHiddenEditionSpecs() {
 }
 
 export async function getRelatedBooks(book, limit = 4) {
-  const all = await getBooks({ category: book.category });
+  const scope =
+    Array.isArray(book?.categories) && book.categories.length
+      ? book.categories
+      : book?.category
+        ? [book.category]
+        : [];
+  if (!scope.length) return [];
+  const all = await getBooks({ categories: scope });
   return all.filter((b) => b.id !== book.id).slice(0, limit);
 }
 

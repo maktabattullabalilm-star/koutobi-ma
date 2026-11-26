@@ -77,6 +77,11 @@ describe('countByColumn', () => {
     expect(countByColumn(books, 'category')).toEqual({ فقه: 2, توحيد: 1 });
   });
 
+  it('counts every element of an array column (multi-category books)', () => {
+    const books = [{ categories: ['فقه', 'توحيد'] }, { categories: ['فقه'] }, { categories: [] }, {}];
+    expect(countByColumn(books, 'categories')).toEqual({ فقه: 2, توحيد: 1 });
+  });
+
   it('maps attribute types to book columns', () => {
     expect(ATTRIBUTE_COLUMNS).toEqual({ binding: 'binding_ar', size: 'size_ar', paper: 'paper_ar' });
   });

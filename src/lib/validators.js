@@ -91,6 +91,10 @@ export function validateBook(form = {}, { categories = [] } = {}) {
   } else if (categories.length && !categories.includes(form.category)) {
     errs.category = ['التصنيف المختار غير موجود — حدّث القائمة وحاول مجددًا', 'sec-info'];
   }
+  const extraCategories = Array.isArray(form.categories) ? form.categories.filter(Boolean) : [];
+  if (categories.length && extraCategories.some((name) => !categories.includes(name))) {
+    errs.categories = ['أحد التصنيفات الإضافية غير موجود — حدّث القائمة وحاول مجددًا', 'sec-info'];
+  }
   const price = Number(form.price);
   if (form.price === '' || Number.isNaN(price) || price < 0 || price > 99999) {
     errs.price = ['أدخل سعرًا صحيحًا (0 – 99999)', 'sec-info'];
@@ -100,8 +104,8 @@ export function validateBook(form = {}, { categories = [] } = {}) {
     if (Number.isNaN(old) || old <= price)
       errs.old_price = ['السعر القديم يجب أن يكون أكبر من السعر الحالي', 'sec-info'];
   }
-  if (form.pages !== '' && form.pages != null && !isIntIn(form.pages, 0, 10000)) {
-    errs.pages = ['عدد الصفحات يجب أن يكون رقمًا صحيحًا (0 – 10000)', 'sec-edition'];
+  if (form.pages !== '' && form.pages != null && !isIntIn(form.pages, 0, 1000000)) {
+    errs.pages = ['عدد الصفحات يجب أن يكون رقمًا صحيحًا (0 – 1000000)', 'sec-edition'];
   }
   if (form.stock_qty !== '' && form.stock_qty != null && !isIntIn(form.stock_qty, 0, 9999)) {
     errs.stock_qty = ['المخزون يجب أن يكون رقمًا صحيحًا (0 – 9999)', 'sec-edition'];

@@ -100,6 +100,16 @@ export async function adminDeleteAttributeOption(id) {
  */
 export async function adminPropagateRename(column, oldValue, newValue) {
   if (!oldValue || !newValue || oldValue === newValue) return 0;
+  // Categories are stored as an array (multi-category books). PostgREST cannot
+  // edit array elements, so renaming/reassigning goes through the RPC.
+  if (column === 'category') {
+    const { data, error } = await supabase.rpc('admin_replace_book_category', {
+      p_old: oldValue,
+      p_new: newValue,
+    });
+    if (error) throwDb(error);
+    return data ?? 0;
+  }
   const { data, error } = await supabase
     .from('books')
     .update({ [column]: newValue })

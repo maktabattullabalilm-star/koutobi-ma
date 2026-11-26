@@ -88,9 +88,20 @@ describe('validateBook', () => {
     expect(validateBook({ ...good, stock_qty: '-1' }, opts).stock_qty).toBeTruthy();
   });
 
+  it('accepts page counts up to 1,000,000 and rejects above it', () => {
+    expect(validateBook({ ...good, pages: '1000000' }, opts).pages).toBeUndefined();
+    expect(validateBook({ ...good, pages: '1000001' }, opts).pages).toBeTruthy();
+  });
+
   it('validates ISBN only when present, and cover URL scheme', () => {
     expect(validateBook({ ...good, isbn: '12345' }, opts).isbn).toBeTruthy();
     expect(validateBook({ ...good, isbn: '9780131103627' }, opts)).toEqual({});
     expect(validateBook({ ...good, cover_image: 'http://evil.test/x.jpg' }, opts).cover_image).toBeTruthy();
+  });
+
+  it('accepts extra categories that exist and rejects unknown ones', () => {
+    const allowed = { categories: ['الرقائق والأخلاق', 'الفقه وأصوله'] };
+    expect(validateBook({ ...good, categories: ['الرقائق والأخلاق', 'الفقه وأصوله'] }, allowed)).toEqual({});
+    expect(validateBook({ ...good, categories: ['تصنيف وهمي'] }, allowed).categories).toBeTruthy();
   });
 });

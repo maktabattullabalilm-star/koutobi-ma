@@ -51,6 +51,7 @@ const EMPTY = {
   author_ar: '',
   publisher_ar: '',
   category: '',
+  categories: [],
   price: '',
   old_price: '',
   description_ar: '',
@@ -175,6 +176,12 @@ export default function BookForm() {
           price: b.price ?? '',
           old_price: b.old_price ?? '',
           pages: b.pages ?? '',
+          categories:
+            Array.isArray(b.categories) && b.categories.length
+              ? b.categories
+              : b.category
+                ? [b.category]
+                : [],
         });
         const rows = imgs || [];
         resetGallery(rows);
@@ -227,9 +234,19 @@ export default function BookForm() {
       const primary = finalImages.find((i) => i.is_primary) || null;
 
       // 2. Save the book (primary URL mirrored into legacy cover_image).
-      const { id: _id, created_at: _createdAt, updated_at: _updatedAt, ...editableForm } = form;
+      const {
+        id: _id,
+        created_at: _createdAt,
+        updated_at: _updatedAt,
+        categories: _categories,
+        ...editableForm
+      } = form;
+      const categories = Array.from(
+        new Set([form.category, ...(Array.isArray(form.categories) ? form.categories : [])].filter(Boolean))
+      );
       const payload = {
         ...editableForm,
+        categories,
         author_ar: await ensureAuthor(form.author_ar),
         publisher_ar: await ensurePublisher(form.publisher_ar),
         price,
@@ -357,6 +374,17 @@ export default function BookForm() {
     </div>
   );
 
+  const toggleExtraCategory = (name, checked) =>
+    setForm((f) => {
+      const current = new Set(Array.isArray(f.categories) ? f.categories : []);
+      if (checked) current.add(name);
+      else current.delete(name);
+      if (f.category) current.add(f.category);
+      return { ...f, categories: [...current] };
+    });
+
+  const extraCategoryOptions = catOptions.filter((o) => o.value !== form.category);
+
   const directoryField = (label, name, options, listId, placeholder) => (
     <Field>
       <FieldLabel htmlFor={name}>{label}</FieldLabel>
@@ -449,6 +477,30 @@ export default function BookForm() {
               'مثال: دار ابن كثير'
             )}
             {selectField('التصنيف *', 'category', catOptions)}
+            <div className="sm:col-span-2">
+              <Label className="mb-1.5 block">تصنيفات إضافية</Label>
+              <p className="mb-2 text-xs text-soft">
+                يمكن أن يظهر الكتاب في أكثر من تصنيف. التصنيف الأساسي أعلاه هو المعروض في بطاقة الكتاب.
+              </p>
+              <div className="max-h-56 space-y-1 overflow-y-auto rounded-lg border border-line bg-gray-50 p-3">
+                {extraCategoryOptions.length === 0 ? (
+                  <p className="text-xs text-soft">لا توجد تصنيفات أخرى متاحة.</p>
+                ) : (
+                  extraCategoryOptions.map((o) => (
+                    <label key={o.value} className="flex items-center gap-2 text-sm text-ink">
+                      <input
+                        type="checkbox"
+                        checked={(form.categories || []).includes(o.value)}
+                        onChange={(e) => toggleExtraCategory(o.value, e.target.checked)}
+                        className="h-4 w-4 shrink-0 accent-brand"
+                      />
+                      <span className="truncate">{o.label}</span>
+                    </label>
+                  ))
+                )}
+              </div>
+              {errors.categories && <FieldError>{errors.categories[0]}</FieldError>}
+            </div>
             {field('السعر (درهم) *', 'price', {
               type: 'number',
               min: 0,
@@ -489,7 +541,12 @@ export default function BookForm() {
             مواصفات النسخة المعروضة. إدارة الكميات وسجل الحركات من صفحة إدارة المخزون.
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
-            {field('عدد الصفحات', 'pages', { type: 'number', min: 0, placeholder: 'مثال: 480' })}
+            {field('عدد الصفحات', 'pages', {
+              type: 'number',
+              min: 0,
+              max: 1000000,
+              placeholder: 'مثال: 480',
+            })}
             {field('رقم ISBN', 'isbn', {
               dir: 'ltr',
               className: 'text-left font-mono',

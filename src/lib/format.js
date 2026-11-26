@@ -21,11 +21,18 @@ export function isImagePath(v) {
 }
 
 export function normalizeBook(row) {
+  const categories =
+    Array.isArray(row.categories) && row.categories.length
+      ? row.categories
+      : row.category
+        ? [row.category]
+        : [];
   return {
     ...row,
     price: Number(row.price || 0),
     old_price: row.old_price ? Number(row.old_price) : null,
     images: Array.isArray(row.images) ? row.images : [],
+    categories,
   };
 }
 

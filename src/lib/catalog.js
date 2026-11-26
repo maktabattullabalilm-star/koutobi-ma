@@ -58,7 +58,13 @@ export function countByColumn(books, column) {
   const counts = {};
   for (const b of books || []) {
     const v = b?.[column];
-    if (v) counts[v] = (counts[v] || 0) + 1;
+    if (Array.isArray(v)) {
+      v.forEach((value) => {
+        if (value) counts[value] = (counts[value] || 0) + 1;
+      });
+    } else if (v) {
+      counts[v] = (counts[v] || 0) + 1;
+    }
   }
   return counts;
 }

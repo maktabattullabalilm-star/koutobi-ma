@@ -45,7 +45,11 @@ function bundleBookText(bundle) {
   return (bundle?.books || [])
     .map((entry) => {
       const book = entry?.books || entry;
-      return [book?.title_ar, book?.author_ar, book?.category].filter(Boolean).join(' ');
+      const categories =
+        Array.isArray(book?.categories) && book.categories.length
+          ? book.categories.join(' ')
+          : book?.category;
+      return [book?.title_ar, book?.author_ar, categories].filter(Boolean).join(' ');
     })
     .filter(Boolean)
     .join(' ');
@@ -64,7 +68,14 @@ function searchFields(item, kind) {
     { key: 'title', weight: 5, value: item?.title_ar },
     { key: 'subtitle', weight: 4, value: item?.subtitle_ar },
     { key: 'author', weight: 4, value: item?.author_ar },
-    { key: 'category', weight: 3, value: item?.category },
+    {
+      key: 'category',
+      weight: 3,
+      value:
+        Array.isArray(item?.categories) && item.categories.length
+          ? item.categories.join(' ')
+          : item?.category,
+    },
     { key: 'publisher', weight: 2, value: item?.publisher_ar },
     { key: 'isbn', weight: 5, value: item?.isbn },
     { key: 'description', weight: 1, value: item?.description_ar },

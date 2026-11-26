@@ -126,7 +126,7 @@ export default function BooksAdmin() {
     return books.filter((b) => {
       if (
         q &&
-        ![b.title_ar, b.author_ar, b.category, b.publisher_ar]
+        ![b.title_ar, b.author_ar, b.category, b.publisher_ar, ...(b.categories || [])]
           .filter(Boolean)
           .some((v) => v.toLowerCase().includes(q))
       )
@@ -137,7 +137,11 @@ export default function BooksAdmin() {
       if (stockFilter === 'in' && (stock <= 0 || b.is_out_of_stock)) return false;
       if (stockFilter === 'low' && (stock === 0 || stock > LOW_STOCK_AT)) return false;
       if (stockFilter === 'out' && stock > 0 && !b.is_out_of_stock) return false;
-      if (catFilter !== 'all' && !(catScope.get(catFilter) || [catFilter]).includes(b.category)) return false;
+      if (catFilter !== 'all') {
+        const scope = catScope.get(catFilter) || [catFilter];
+        const list = b.categories?.length ? b.categories : b.category ? [b.category] : [];
+        if (!list.some((name) => scope.includes(name))) return false;
+      }
       return true;
     });
   }, [books, query, statusFilter, stockFilter, catFilter, catScope]);

@@ -11,6 +11,7 @@ create table if not exists public.books (
   author_ar text,
   publisher_ar text,
   category text,
+  categories text[] not null default '{}',
   price numeric(10,2) not null default 0,
   old_price numeric(10,2),
   description_ar text,
@@ -29,7 +30,8 @@ create table if not exists public.books (
   show_quantity text not null default 'inherit'
     check (show_quantity in ('show', 'hide', 'inherit')),
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  constraint books_primary_category_in_list check (category is null or category = any(categories))
 );
 
 -- ---------- Orders (Cash on Delivery leads) ----------
@@ -407,3 +409,55 @@ on conflict (slug) do nothing;
 -- direct misuse via auth.uid() check inside the function.
 -- decrement_stock() canonical hardened body lives in backlog 09;
 -- applied live via migration (qty-validated, SECURITY DEFINER, anon+authenticated EXECUTE).
+
+-- ============================================================
+--  Multi-category books (1.3.5): books.categories text[]
+--  Live migration: 20261126120000_multi_category_books.sql
+-- ============================================================
+create index if not exists books_categories_gin_idx
+  on public.books using gin (categories);
+
+-- Keep the primary category a member of the set on every write.
+create or replace function public.sync_book_categories()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if new.category is not null then
+    if new.categories is null or new.categories = '{}' then
+      new.categories := array[new.category];
+    elsif not (new.category = any(new.categories)) then
+      new.categories := array_prepend(new.category, new.categories);
+    end if;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.sync_book_categories() from public, anon, authenticated;
+
+drop trigger if exists books_sync_categories on public.books;
+create trigger books_sync_categories
+before insert or update of category, categories on public.books
+for each row execute function public.sync_book_categories();
+
+-- Rename/reassign a category value across every book's array (admin rename +
+-- guarded delete flows; PostgREST cannot edit array elements directly).
+create or replace function public.admin_replace_book_category(p_old text, p_new text)
+returns integer language plpgsql security definer set search_path = public as $$
+declare
+  affected integer;
+begin
+  if not coalesce(public.is_admin(), false) then
+    raise exception 'admin required';
+  end if;
+  if coalesce(p_old, '') = '' or coalesce(p_new, '') = '' then
+    raise exception 'bad category values';
+  end if;
+  update public.books
+     set categories = array(select distinct unnest(array_replace(categories, p_old, p_new))),
+         category   = case when category = p_old then p_new else category end
+   where categories && array[p_old];
+  get diagnostics affected = row_count;
+  return affected;
+end;
+$$;
+revoke all on function public.admin_replace_book_category(text, text) from public, anon;
+grant execute on function public.admin_replace_book_category(text, text) to authenticated;

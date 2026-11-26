@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getHiddenEditionSpecs, getRelatedBooks, getShowQtyDefault } from '../lib/api';
 import { useBook } from '../hooks/useCatalog';
@@ -69,6 +69,8 @@ export default function BookDetail() {
     }
   }, [book, bookError, loading, booksPerRow]);
 
+  const bookCategories = book?.categories?.length ? book.categories : book?.category ? [book.category] : [];
+
   if (loading) {
     return (
       <div className="container-x grid gap-8 py-10 lg:grid-cols-2">
@@ -126,19 +128,16 @@ export default function BookDetail() {
               الكتب
             </Link>
           </li>
-          {book.category && (
-            <>
+          {bookCategories.map((name) => (
+            <Fragment key={name}>
               <li aria-hidden="true">/</li>
               <li>
-                <Link
-                  to={`/catalog?category=${encodeURIComponent(book.category)}`}
-                  className="hover:text-brand"
-                >
-                  <bdi dir="auto">{book.category}</bdi>
+                <Link to={`/catalog?category=${encodeURIComponent(name)}`} className="hover:text-brand">
+                  <bdi dir="auto">{name}</bdi>
                 </Link>
               </li>
-            </>
-          )}
+            </Fragment>
+          ))}
         </ol>
       </nav>
 
@@ -199,9 +198,17 @@ export default function BookDetail() {
 
         {/* info */}
         <div>
-          <span className="inline-block rounded-full bg-brand-pale px-3 py-1 text-xs font-bold text-brand">
-            <bdi dir="auto">{book.category}</bdi>
-          </span>
+          <div className="flex flex-wrap gap-2">
+            {bookCategories.map((name) => (
+              <Link
+                key={name}
+                to={`/catalog?category=${encodeURIComponent(name)}`}
+                className="inline-block rounded-full bg-brand-pale px-3 py-1 text-xs font-bold text-brand transition hover:bg-brand-light"
+              >
+                <bdi dir="auto">{name}</bdi>
+              </Link>
+            ))}
+          </div>
           <h1 dir="auto" className="mt-3 text-2xl font-bold leading-tight text-ink sm:text-3xl">
             {book.title_ar}
           </h1>

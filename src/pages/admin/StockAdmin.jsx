@@ -198,12 +198,16 @@ export default function StockAdmin() {
     return (books || []).filter((book) => {
       if (
         q &&
-        ![book.title_ar, book.author_ar, book.isbn, book.category]
+        ![book.title_ar, book.author_ar, book.isbn, book.category, ...(book.categories || [])]
           .filter(Boolean)
           .some((v) => v.toLowerCase().includes(q))
       )
         return false;
-      if (category !== 'all' && !(catScope.get(category) || [category]).includes(book.category)) return false;
+      if (category !== 'all') {
+        const scope = catScope.get(category) || [category];
+        const list = book.categories?.length ? book.categories : book.category ? [book.category] : [];
+        if (!list.some((name) => scope.includes(name))) return false;
+      }
       if (filter === 'available' && isSoldOut(book)) return false;
       if (filter === 'low' && (isSoldOut(book) || book.stock_qty > LOW_STOCK_AT)) return false;
       if (filter === 'out' && !isSoldOut(book)) return false;

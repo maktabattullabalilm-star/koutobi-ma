@@ -449,7 +449,7 @@ export default function CatalogData() {
         byType[t] = aLists[i];
       });
       setAttrs(byType);
-      const u = { category: countByColumn(books, 'category') };
+      const u = { category: countByColumn(books, 'categories') };
       TYPES.forEach((t) => {
         u[t] = countByColumn(books, ATTRIBUTE_COLUMNS[t]);
       });

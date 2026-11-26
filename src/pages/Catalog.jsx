@@ -71,6 +71,7 @@ export default function Catalog() {
   );
   const activeRoot = trail[0]?.name;
   const { books, error: booksError, loading: booksLoading } = useBooks({ category, categories: scope });
+  const totalBooks = categories.totalBooks ?? books.length;
   const { bundles, error: bundlesError, loading: bundlesLoading } = useBundles();
   const [search, setSearch] = useState(q);
   useEffect(() => {
@@ -261,13 +262,7 @@ export default function Catalog() {
             category === 'all' ? 'bg-brand text-white' : 'bg-gray-100 text-ink hover:bg-brand-pale'
           }`}
         >
-          الكل (
-          <bdi dir="ltr">
-            {type === 'packs'
-              ? bundles.length
-              : roots.reduce((sum, c) => sum + (c.totalCount ?? c.count ?? 0), 0) || books.length}
-          </bdi>
-          )
+          الكل (<bdi dir="ltr">{type === 'packs' ? bundles.length : totalBooks}</bdi>)
         </button>
         {roots.map((c) => (
           <button

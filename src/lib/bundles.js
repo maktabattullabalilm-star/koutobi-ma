@@ -9,8 +9,16 @@
 export function bundleBookCategories(bundle) {
   const seen = new Set();
   (bundle?.books || []).forEach((item) => {
-    const category = item?.books?.category ?? item?.category;
-    if (category) seen.add(category);
+    const book = item?.books || item;
+    const list =
+      Array.isArray(book?.categories) && book.categories.length
+        ? book.categories
+        : book?.category
+          ? [book.category]
+          : [];
+    list.forEach((category) => {
+      if (category) seen.add(category);
+    });
   });
   return [...seen];
 }
