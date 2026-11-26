@@ -29,6 +29,10 @@ then open **http://localhost:8888** — same site, plus the
 - [ ] Homepage loads: hero, categories (with real counts, not 0), new releases, bestsellers, how-it-works
 - [ ] Catalog (`/catalog`): all 5 books show with real covers and prices
 - [ ] Search: type part of a title AND an author's name — both filter
+- [ ] Header search: typing the first letter shows the top 3 books with cover, title, author and
+      price; arrow keys + Enter, or a click, opens the book page; «عرض كل النتائج» opens `/catalog?q=`
+- [ ] Header search: a query with no match says «لا توجد نتائج مطابقة»; the same suggestions work
+      inside the mobile drawer and the drawer closes after choosing a book
 - [ ] Category chips filter the grid; sorting changes the order
 - [ ] Book page: open a book — cover, price, discount, description, specs table, related books
 - [ ] A zero-stock book shows غير متوفر and its buttons are disabled (no qty-0 orders)
@@ -155,7 +159,7 @@ to Netlify on your explicit approval.
 
 ---
 *Note for developers: an automated vitest suite also exists
-(`npm test`, 205 tests across 33 files, mocked Supabase;
+(`npm test`, 308 tests across 48 files, mocked Supabase;
 `npm run test:coverage` enforces the ratchet floor in `vite.config.js`).
 It guards pure helpers, validators, admin domain modules, route guards,
 and the checkout validation flow — but never replaces the hand-testing above.

@@ -41,10 +41,6 @@ export function tokenize(value) {
   return normalizeArabic(value).split(' ').filter(Boolean).map(stripLeadingAl);
 }
 
-function normalizeForSearch(value) {
-  return tokenize(value).join(' ');
-}
-
 function bundleBookText(bundle) {
   return (bundle?.books || [])
     .map((entry) => {

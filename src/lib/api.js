@@ -31,6 +31,43 @@ async function attachImages(books) {
   }
 }
 
+/**
+ * Slim index used by the header's live search suggestions (backlog 32).
+ * Loaded once per session (5-minute TTL) so typing is instant and every page
+ * does not re-download the catalogue. Ranking happens client-side with the
+ * Arabic-aware scorer in `search.js`.
+ */
+const SEARCH_INDEX_TTL = 5 * 60 * 1000;
+const SEARCH_INDEX_FIELDS =
+  'id, title_ar, subtitle_ar, author_ar, category, publisher_ar, isbn, cover_image, price, old_price, stock_qty, is_out_of_stock, created_at';
+let searchIndexCache = null;
+
+export async function getBookSearchIndex() {
+  const sb = supabase;
+  if (!sb) throw new DataError('fetch');
+  if (searchIndexCache && Date.now() - searchIndexCache.at < SEARCH_INDEX_TTL) {
+    return searchIndexCache.promise;
+  }
+
+  const promise = (async () => {
+    const { data, error } = await sb
+      .from('books')
+      .select(SEARCH_INDEX_FIELDS)
+      .eq('is_active', true)
+      .limit(1000);
+    if (error) throw error;
+    return (data || []).map(normalizeBook);
+  })();
+
+  searchIndexCache = { at: Date.now(), promise };
+  try {
+    return await promise;
+  } catch (error) {
+    searchIndexCache = null;
+    throw asFetchError(error);
+  }
+}
+
 export async function getBooks({ category, categories, q } = {}) {
   const sb = supabase;
   if (!sb) throw new Error(NOT_CONFIGURED);

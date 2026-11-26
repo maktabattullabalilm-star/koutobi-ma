@@ -9,6 +9,7 @@ export default function SearchBox({
   ariaLabel = 'البحث في المكتبة',
   className = '',
   inputClassName = '',
+  inputProps = {},
 }) {
   const inputRef = useRef(null);
 
@@ -31,6 +32,7 @@ export default function SearchBox({
         placeholder={placeholder}
         aria-label={ariaLabel}
         className={`w-full bg-transparent py-2.5 text-base text-ink outline-hidden placeholder:text-gray-500 sm:text-sm ${inputClassName}`}
+        {...inputProps}
       />
       {value ? (
         <button

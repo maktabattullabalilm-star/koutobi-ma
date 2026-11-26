@@ -20,6 +20,9 @@ function builder(table) {
     order(...a) {
       return b._push('order', a);
     },
+    limit(...a) {
+      return b._push('limit', a);
+    },
     ilike(...a) {
       return b._push('ilike', a);
     },
@@ -60,8 +63,15 @@ vi.mock('./supabase', () => ({
   SUPABASE_ENABLED: true,
 }));
 
-const { createOrder, getBook, getBooks, getCategories, getHiddenEditionSpecs, getRelatedBooks } =
-  await import('./api');
+const {
+  createOrder,
+  getBook,
+  getBookSearchIndex,
+  getBooks,
+  getCategories,
+  getHiddenEditionSpecs,
+  getRelatedBooks,
+} = await import('./api');
 
 const ROWS = [
   {
@@ -198,6 +208,26 @@ describe('getRelatedBooks (live)', () => {
     const rel = await getRelatedBooks({ id: '1', category: 'x' }, 1);
     expect(rel.map((b) => b.id)).not.toContain('1');
     expect(rel.length).toBeLessThanOrEqual(1);
+  });
+});
+
+describe('getBookSearchIndex (live)', () => {
+  it('loads only active slim rows and caches them', async () => {
+    state.calls.length = 0;
+    const first = await getBookSearchIndex();
+
+    const selectCall = state.calls.find(([table, op]) => table === 'books' && op === 'select');
+    expect(selectCall[2][0]).toContain('title_ar');
+    expect(selectCall[2][0]).toContain('cover_image');
+    expect(selectCall[2][0]).not.toContain('description_ar');
+    expect(state.calls).toContainEqual(['books', 'eq', ['is_active', true]]);
+    expect(state.calls).toContainEqual(['books', 'limit', [1000]]);
+    expect(first.find((book) => book.id === '1').price).toBe(70);
+
+    const callsAfterFirst = state.calls.length;
+    const second = await getBookSearchIndex();
+    expect(second).toBe(first);
+    expect(state.calls.length).toBe(callsAfterFirst);
   });
 });
 

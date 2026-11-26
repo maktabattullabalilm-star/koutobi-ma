@@ -81,6 +81,7 @@ as the version bump — `changelog.test.js` fails if `APP_VERSION` has no entry.
 
 | Version | Date | Summary |
 | --- | --- | --- |
+| `1.3.4` | 2026-10-31 | Live header search suggestions: top 3 books as you type (cached catalogue index, Arabic-aware ranking), click/Enter opens the book, arrow-key navigation, «عرض كل النتائج» |
 | `1.3.3` | 2026-10-31 | Responsive pass: 44px touch targets, 16px mobile inputs, no 1024px nav overflow, WhatsApp float hidden on checkout/thank-you, no horizontal scroll at 360/768/1024/1440 |
 | `1.3.2` | 2026-10-31 | Per-library store identity edited in Admin → Settings (name, logo, SEO, icons, legal details), database-driven title/OG/manifest/robots/sitemap at the edge, explicit no-fallback load error, canonical `/pages/<slug>` URLs |
 | `1.3.1` | 2026-10-30 | Remove the duplicate clear «×» in search fields; footer «التصنيفات» lists main categories only |
