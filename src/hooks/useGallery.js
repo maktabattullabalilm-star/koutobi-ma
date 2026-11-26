@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { IMAGE_MAX_COUNT, extractImageFiles, resizeImageToLimit, blobToBase64 } from '../lib/images';
+import {
+  IMAGE_MAX_COUNT,
+  extractImageFiles,
+  resizeImageToLimit,
+  blobToBase64,
+  buildCoverVariants,
+} from '../lib/images';
 import { swapAdjacent } from '../lib/catalog';
 import { useToast } from '../components/Toast';
 
@@ -86,10 +92,20 @@ export function useGallery() {
       const staged = [];
       for (const f of files) {
         const { blob, ext } = await resizeImageToLimit(f);
+        // Responsive variants are generated from the resized original so the
+        // storefront can serve 400/800/1200 WebP (1.3.5). An empty list simply
+        // means single-file uploads, as before.
+        let variants = [];
+        try {
+          variants = await buildCoverVariants(blob);
+        } catch {
+          /* variant encoding is best-effort — never block staging the cover */
+        }
         staged.push({
           uid: nextUid(),
           blob,
           ext,
+          variants,
           url: '',
           r2_key: null,
           // Data URL, not a blob URL: previews keep rendering even for a client

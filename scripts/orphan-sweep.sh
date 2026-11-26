@@ -50,6 +50,17 @@ for row in json.load(open(f"{tmp}/db_books.json")):
         db_keys.add("covers/" + url.split("/covers/")[-1].split("?")[0])
 
 r2_keys = {o["Key"] for o in json.load(open(f"{tmp}/r2.json")).get("Contents", [])}
+
+# Responsive cover variants (1.3.6) are DERIVED from a referenced original:
+# covers/<base>-400.webp belongs to covers/<base>.<ext>. Treat them as
+# referenced whenever their original is, or the sweep would delete every variant.
+import re
+VARIANT_RE = re.compile(r"-\d+\.webp$")
+originals = {re.sub(r"\.[^.]+$", "", k) for k in db_keys}
+for k in r2_keys:
+    if VARIANT_RE.search(k) and re.sub(r"-\d+\.webp$", "", k) in originals:
+        db_keys.add(k)
+
 orphans = sorted(k for k in r2_keys if k not in db_keys)
 print(f"R2 objects: {len(r2_keys)} | referenced: {len(r2_keys & db_keys)} | ORPHANS: {len(orphans)}")
 for k in orphans:

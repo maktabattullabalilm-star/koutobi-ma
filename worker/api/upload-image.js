@@ -1,6 +1,6 @@
 import { requireAdmin } from '../lib/auth.js';
 import { bucket, publicUrl, putObject } from '../lib/r2.js';
-import { validateImageUpload, buildR2Key, base64ToBytes } from '../lib/media.js';
+import { validateImageUpload, buildR2Key, base64ToBytes, variantKey } from '../lib/media.js';
 
 /**
  * POST /api/upload-image   (routed by worker/index.js)
@@ -71,8 +71,32 @@ export async function handleUploadImage(request, env) {
       cacheControl: 'public, max-age=31536000, immutable',
     });
 
+    // ---------- 5. Responsive variants (optional, 1.3.5) ----------
+    // Always derived from the uploaded key — never from client-supplied paths.
+    // A variant failure must never cost us the original cover.
+    const variants = [];
+    for (const variant of Array.isArray(body?.variants) ? body.variants : []) {
+      try {
+        const vKey = variantKey(key, variant?.width);
+        if (!vKey || !variant?.base64) continue;
+        const vBytes = base64ToBytes(variant.base64);
+        if (vBytes.length === 0 || vBytes.length > MAX_BYTES) continue;
+        // Server truth: bytes must actually be WebP, whatever the client claims.
+        const vChecked = validateImageUpload(vBytes, 'image/webp');
+        if (!vChecked || vChecked.mime !== 'image/webp') continue;
+        await putObject(bkt, vKey, vBytes, {
+          contentType: 'image/webp',
+          contentDisposition: 'inline',
+          cacheControl: 'public, max-age=31536000, immutable',
+        });
+        variants.push({ width: Number(variant.width), key: vKey, url: `${base}/${vKey}` });
+      } catch (err) {
+        console.error('upload-image variant error:', err);
+      }
+    }
+
     const url = `${base}/${key}`;
-    return Response.json({ url, key });
+    return Response.json({ url, key, variants });
   } catch (err) {
     console.error('upload-image error:', err);
     return Response.json({ error: 'حدث خطأ أثناء الرفع — حاول مجددًا' }, { status: 500 });

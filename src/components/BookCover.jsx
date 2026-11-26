@@ -32,8 +32,8 @@ function SoldOutSeal() {
  * The box is ALWAYS a wrapper div so sizing classes never leak onto the img.
  *
  * Perf (backlog 18): lazy by default, `decoding="async"`, intrinsic
- * `aspect-[680/960]` fallback to prevent CLS, responsive `srcSet` when
- * VITE_IMAGE_CDN is configured (single-file origin otherwise).
+ * `aspect-[680/960]` fallback to prevent CLS, responsive `srcSet` built from
+ * the stored cover's 400/800/1200 WebP variants (1.3.5).
  */
 export default function BookCover({
   src,
@@ -46,6 +46,11 @@ export default function BookCover({
   soldOut = false,
 }) {
   const [failed, setFailed] = useState(false);
+  // A srcset candidate that 404s does NOT fall back to `src`, so a cover whose
+  // variants were never generated (pre-1.3.5 uploads) would break. On the first
+  // error drop the srcset and retry the plain original; only a second error
+  // falls back to the placeholder.
+  const [srcSetFailed, setSrcSetFailed] = useState(false);
   if (!src || failed) {
     return (
       <div
@@ -58,7 +63,11 @@ export default function BookCover({
       </div>
     );
   }
-  const srcSet = coverSrcSet(src);
+  const srcSet = srcSetFailed ? undefined : coverSrcSet(src);
+  const handleError = () => {
+    if (srcSet) setSrcSetFailed(true);
+    else setFailed(true);
+  };
   return (
     <div className={`relative aspect-[680/960] overflow-hidden ${className}`}>
       <img
@@ -70,7 +79,7 @@ export default function BookCover({
         fetchPriority={fetchPriority || (eager ? 'high' : undefined)}
         decoding="async"
         draggable={false}
-        onError={() => setFailed(true)}
+        onError={handleError}
         className={imgClassName}
       />
       {soldOut && <SoldOutSeal />}

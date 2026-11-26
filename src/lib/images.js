@@ -10,22 +10,27 @@ export const IMAGE_MAX_DIM = 1600;
 export const IMAGE_MAX_COUNT = 5;
 
 /**
- * Optional image-CDN base for responsive variants (backlog 18).
- * Empty = R2 origin serves single-size files; `coverSrcSet` then returns
- * undefined and browsers download `src` only. Set VITE_IMAGE_CDN to a
- * transform endpoint (e.g. Cloudflare Images or /cdn-cgi/image on a custom
- * domain) shaped `${base}/w=<width>,f=auto/<path>` to activate srcset
- * with zero call-site churn.
+ * Responsive cover variants (1.3.5).
+ * Uploads write `covers/<base>.<ext>` plus `covers/<base>-400.webp`,
+ * `-800.webp`, `-1200.webp`. The storefront derives those URLs directly from
+ * the stored original, so no image-CDN/transform service is required.
  */
-const IMAGE_CDN = (import.meta.env.VITE_IMAGE_CDN || '').replace(/\/+$/, '');
-
 export const COVER_WIDTHS = [400, 800, 1200];
 export const DEFAULT_COVER_SIZES = '(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw';
 
+const VARIANT_URL_RE = /-\d+\.webp(\?.*)?$/;
+
+/** `covers/<base>.jpg` → `covers/<base>-<width>.webp`. Pure; null when not ours. */
+export function coverVariantUrl(src, width) {
+  if (!src || !/^https?:\/\//i.test(src)) return null;
+  if (!src.includes(`/${R2_PREFIX}`) || VARIANT_URL_RE.test(src)) return null;
+  return String(src).replace(/\.(jpe?g|png|webp|gif|avif)(\?.*)?$/i, `-${width}.webp$2`);
+}
+
+/** srcset for our covers, or undefined (not a cover / already a variant). */
 export function coverSrcSet(src, widths = COVER_WIDTHS) {
-  if (!src || !IMAGE_CDN) return undefined;
-  const path = String(src).replace(/^https?:\/\/[^/]+/, '');
-  return widths.map((w) => `${IMAGE_CDN}/w=${w},f=auto${path} ${w}w`).join(', ');
+  if (!src || coverVariantUrl(src, widths[0]) === null) return undefined;
+  return widths.map((w) => `${coverVariantUrl(src, w)} ${w}w`).join(', ');
 }
 
 /** Scale (w,h) to fit inside maxDim on the longest side. Never upscales. */
@@ -167,6 +172,13 @@ export async function resizeImageToLimit(file, { maxDim = IMAGE_MAX_DIM, maxKB =
   }
 }
 
+/** R2 keys of an original cover's variants — for deletion / orphan accounting. */
+export function coverVariantKeys(r2Key, widths = COVER_WIDTHS) {
+  if (!r2Key || typeof r2Key !== 'string') return [];
+  const stem = r2Key.replace(/\.[^.]+$/, '');
+  return widths.map((w) => `${stem}-${w}.webp`);
+}
+
 /** Blob/File → base64 payload (without the data: prefix). */
 export function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
@@ -175,4 +187,45 @@ export function blobToBase64(blob) {
     reader.onerror = () => reject(new Error('تعذّر قراءة الصورة'));
     reader.readAsDataURL(blob);
   });
+}
+
+/** Encode a decoded image at `width` (never upscaled) as WebP. */
+async function renderWebp(img, naturalW, naturalH, width, quality = 0.82) {
+  const target = Math.min(Number(width) || 0, naturalW);
+  if (!target) return null;
+  const d = fitDimensions(target, (target / naturalW) * naturalH, width);
+  const canvas = document.createElement('canvas');
+  canvas.width = d.width;
+  canvas.height = d.height;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0, d.width, d.height);
+  const blob = await canvasToBlob(canvas, 'image/webp', quality);
+  // Browsers without a WebP encoder silently return another type — skip then.
+  return blob.type === 'image/webp' ? blob : null;
+}
+
+/**
+ * Build the responsive variants from the same decoded bitmap as the original.
+ * Returns the 400/800/1200 WebP blobs (skipping any the browser cannot encode
+ * or that would upscale). Never throws for encoding problems: an empty list
+ * means "upload just the original", exactly as before 1.3.5.
+ */
+export async function buildCoverVariants(file, widths = COVER_WIDTHS) {
+  if (!file || !file.type?.startsWith('image/')) return [];
+  const img = await decodeImage(file);
+  const naturalW = img.naturalWidth || img.width;
+  const naturalH = img.naturalHeight || img.height;
+  try {
+    if (!naturalW || !naturalH) return [];
+    const out = [];
+    for (const width of widths) {
+      // A variant wider than the source would just upscale — skip it.
+      if (width > naturalW) continue;
+      const blob = await renderWebp(img, naturalW, naturalH, width);
+      if (blob) out.push({ width, blob });
+    }
+    return out;
+  } finally {
+    img.close?.();
+  }
 }

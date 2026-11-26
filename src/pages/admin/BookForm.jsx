@@ -19,7 +19,7 @@ import {
   uploadR2File,
 } from '../../lib/admin';
 import { buildCategoryTree, flattenCategoryTree, normalizeCategoryRows } from '../../lib/catalog';
-import { blobToBase64, IMAGE_MAX_COUNT } from '../../lib/images';
+import { blobToBase64, IMAGE_MAX_COUNT, coverVariantKeys } from '../../lib/images';
 import { validateBook } from '../../lib/validators';
 import { pluralImg, useGallery } from '../../hooks/useGallery';
 import { useToast } from '../../components/Toast';
@@ -213,15 +213,25 @@ export default function BookForm() {
       for (const img of images) {
         if (img.blob) {
           const base64 = await blobToBase64(img.blob);
+          // Responsive 400/800/1200 WebP variants generated at staging time.
+          const variants = [];
+          for (const v of img.variants || []) {
+            try {
+              variants.push({ width: v.width, type: 'image/webp', base64: await blobToBase64(v.blob) });
+            } catch {
+              /* skip an unreadable variant — the original still uploads */
+            }
+          }
           const up = await uploadR2File(
             {
               name: `book-${Date.now()}-${n++}.${img.ext || 'jpg'}`,
               type: img.blob.type || 'image/jpeg',
               base64,
             },
-            session?.access_token
+            session?.access_token,
+            variants
           );
-          uploadedKeys.push(up.key);
+          uploadedKeys.push(up.key, ...(up.variants || []).map((v) => v.key));
           if (img.preview) URL.revokeObjectURL(img.preview);
           finalImages.push({ ...img, url: up.url, r2_key: up.key, blob: undefined, preview: undefined });
         } else {
@@ -275,10 +285,14 @@ export default function BookForm() {
           if (!orig.id || currIds.has(orig.id)) continue;
           await adminDeleteBookImage(orig.id);
           if (orig.r2_key) {
-            try {
-              await deleteR2Object(orig.r2_key, session?.access_token);
-            } catch {
-              r2Failures.push(orig.r2_key);
+            // Remove the original AND its derived variants (1.3.5) — otherwise
+            // R2 keeps three orphaned WebPs for every removed cover.
+            for (const key of [orig.r2_key, ...coverVariantKeys(orig.r2_key)]) {
+              try {
+                await deleteR2Object(key, session?.access_token);
+              } catch {
+                r2Failures.push(key);
+              }
             }
           }
         }

@@ -75,6 +75,21 @@ export function buildR2Key(cleanName, ext) {
   return `covers/${Date.now()}-${cleanName}-${rand}.${ext}`;
 }
 
+/** Widths of the responsive cover variants (1.3.5). */
+export const COVER_VARIANT_WIDTHS = [400, 800, 1200];
+
+/**
+ * Derive a variant key from the ORIGINAL key — never from client input:
+ * `covers/a-b.jpg` → `covers/a-b-400.webp`. Returns null when `width` is not
+ * one of ours or the base key is invalid.
+ */
+export function variantKey(baseKey, width) {
+  const w = Number(width);
+  if (!isR2Key(baseKey) || !COVER_VARIANT_WIDTHS.includes(w)) return null;
+  const stem = baseKey.replace(/\.[^.]+$/, '');
+  return `${stem}-${w}.webp`;
+}
+
 /** base64 (without a `data:` prefix) → Uint8Array. Edge-safe (no Node Buffer). */
 export function base64ToBytes(b64) {
   const bin = atob(b64);

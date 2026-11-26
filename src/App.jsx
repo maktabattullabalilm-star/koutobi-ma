@@ -33,6 +33,7 @@ const PagesAdmin = lazy(() => import('./pages/admin/PagesAdmin'));
 const StockAdmin = lazy(() => import('./pages/admin/StockAdmin'));
 const OffersAdmin = lazy(() => import('./pages/admin/OffersAdmin'));
 const Changelog = lazy(() => import('./pages/admin/Changelog'));
+const CoversAdmin = lazy(() => import('./pages/admin/CoversAdmin'));
 
 function RouteFallback() {
   return (
@@ -98,6 +99,7 @@ export default function App() {
               <Route path="pages" element={<PagesAdmin />} />
               <Route path="stock" element={<StockAdmin />} />
               <Route path="offers" element={<OffersAdmin />} />
+              <Route path="covers" element={<CoversAdmin />} />
               <Route path="changelog" element={<Changelog />} />
             </Route>
           </Route>

@@ -20,7 +20,7 @@ import {
   IconEdit,
   IconStar,
 } from '../../components/icons';
-import { Boxes, FileText, History, Tags } from 'lucide-react';
+import { Boxes, FileText, History, Image, Tags } from 'lucide-react';
 
 const LINKS = [
   { to: '/admin/dashboard', label: 'نظرة عامة', Icon: IconInbox, end: true },
@@ -32,6 +32,7 @@ const LINKS = [
   { to: '/admin/reviews', label: 'آراء العملاء', Icon: IconStar },
   { to: '/admin/pages', label: 'صفحات المتجر', Icon: FileText },
   { to: '/admin/stock', label: 'إدارة المخزون', Icon: Boxes },
+  { to: '/admin/covers', label: 'ترقية الأغلفة', Icon: Image },
   { to: '/admin/offers', label: 'العروض والخصومات', Icon: Tags },
   { to: '/admin/changelog', label: 'سجل التغييرات', Icon: History },
 ];

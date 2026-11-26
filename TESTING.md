@@ -42,6 +42,8 @@ then open **http://localhost:8888** — same site, plus the
 - [ ] Checkout: fill **TEST-DATA ONLY** (see below) → confirm → thank-you page shows order number
 - [ ] WhatsApp buttons point to **+212 624-182004**; footer tel: link dials the same number
 - [ ] A book without a cover shows a placeholder block, never a broken-image icon
+- [ ] Image traffic: DevTools → Network, phone width (~400px) downloads a `…-400.webp` cover and desktop (~1440px) a `…-1200.webp`; the original `.jpg` no longer downloads
+- [ ] A book whose cover was never upgraded still shows its image (falls back to the original, no broken icon)
 
 ## Responsive audit (backlog 06)
 
@@ -108,7 +110,9 @@ your TEST order row must be there, with its items in `order_items`.
 - [ ] In that same form set عدد الصفحات to a large value (e.g. 500000) → save → reload → it persists
 - [ ] Books table lists the 5 books → edit one (change something small) → check it on the storefront
 - [ ] Upload a cover image on a book → save → check the new image on the storefront
-      (uploads go to your R2 bucket — verify in Cloudflare Dashboard → R2 → `koutobi-ma`)
+      (uploads go to your R2 bucket — verify in Cloudflare Dashboard → R2 → `koutobi-ma`;
+      a fresh cover writes 4 objects: the original plus `-400/-800/-1200.webp`)
+- [ ] Admin → ترقية الأغلفة → «ترقية كل الأغلفة» upgrades old covers; running it again is a no-op
 - [ ] Settings page: change password works (log out, log back in with the new password)
 - [ ] Login → نسيت كلمة المرور؟ → email → click the email link → set a new password → log in
 - [ ] Log in with a non-admin account → dead-end screen now has a working تسجيل الخروج button

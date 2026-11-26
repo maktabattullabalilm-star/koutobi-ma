@@ -81,6 +81,7 @@ as the version bump — `changelog.test.js` fails if `APP_VERSION` has no entry.
 
 | Version | Date | Summary |
 | --- | --- | --- |
+| `1.3.6` | 2026-11-26 | Responsive cover variants: uploads write 400/800/1200 WebP next to the original and the storefront picks one via `srcSet` (with a plain-`src` fallback for covers not yet upgraded), plus an admin «ترقية الأغلفة» backfill, variant-aware deletion and orphan sweep |
 | `1.3.5` | 2026-11-26 | Multi-category books (`books.categories text[]`): a book can belong to several categories at once, with the existing `category` kept as the primary; array-aware catalog filters/counts, an `admin_replace_book_category` RPC for rename/reassign, and the page-count limit raised to 1,000,000 |
 | `1.3.4` | 2026-10-31 | Live header search suggestions: top 3 books as you type (cached catalogue index, Arabic-aware ranking), click/Enter opens the book, arrow-key navigation, «عرض كل النتائج» |
 | `1.3.3` | 2026-10-31 | Responsive pass: 44px touch targets, 16px mobile inputs, no 1024px nav overflow, WhatsApp float hidden on checkout/thank-you, no horizontal scroll at 360/768/1024/1440 |

@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   coverSrcSet,
+  coverVariantUrl,
+  coverVariantKeys,
+  buildCoverVariants,
   extractImageFiles,
   fitDimensions,
   isDeletableR2Key,
@@ -156,9 +159,92 @@ describe('resizeImageToLimit', () => {
   });
 });
 
-describe('coverSrcSet (backlog 18)', () => {
-  it('returns undefined without a CDN (single-file R2 origin)', () => {
-    expect(coverSrcSet('https://pub-xxx.r2.dev/covers/a.webp')).toBeUndefined();
+describe('coverSrcSet (backlog 18 / 1.3.6)', () => {
+  const COVER = 'https://pub-xxx.r2.dev/covers/1690000000-cover-a1b2c3.jpg';
+
+  it('derives the 400/800/1200 WebP candidates from the stored original', () => {
+    expect(coverSrcSet(COVER)).toBe(
+      'https://pub-xxx.r2.dev/covers/1690000000-cover-a1b2c3-400.webp 400w, ' +
+        'https://pub-xxx.r2.dev/covers/1690000000-cover-a1b2c3-800.webp 800w, ' +
+        'https://pub-xxx.r2.dev/covers/1690000000-cover-a1b2c3-1200.webp 1200w'
+    );
+  });
+
+  it('normalizes every supported source extension', () => {
+    expect(coverVariantUrl('https://x.r2.dev/covers/a.webp', 400)).toBe('https://x.r2.dev/covers/a-400.webp');
+    expect(coverVariantUrl('https://x.r2.dev/covers/a.png', 800)).toBe('https://x.r2.dev/covers/a-800.webp');
+    expect(coverVariantUrl('https://x.r2.dev/covers/a.gif', 1200)).toBe(
+      'https://x.r2.dev/covers/a-1200.webp'
+    );
+  });
+
+  it('returns undefined for a URL that is already a variant', () => {
+    expect(coverSrcSet('https://x.r2.dev/covers/a-400.webp')).toBeUndefined();
+  });
+
+  it('returns undefined for non-cover URLs and empty input', () => {
+    expect(coverSrcSet('https://example.com/pic.jpg')).toBeUndefined();
+    expect(coverSrcSet('/covers/local.jpg')).toBeUndefined();
     expect(coverSrcSet('')).toBeUndefined();
+    expect(coverSrcSet(undefined)).toBeUndefined();
+  });
+
+  it('coverVariantKeys lists the three deletion keys', () => {
+    expect(coverVariantKeys('covers/a-b.jpg')).toEqual([
+      'covers/a-b-400.webp',
+      'covers/a-b-800.webp',
+      'covers/a-b-1200.webp',
+    ]);
+    expect(coverVariantKeys('')).toEqual([]);
+  });
+});
+
+describe('buildCoverVariants (1.3.6)', () => {
+  const webpBlob = (type = 'image/webp') => new Blob([new Uint8Array(1024)], { type });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('renders each width that does not upscale the source', async () => {
+    const drawImage = vi.fn();
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({ fillStyle: '', fillRect: vi.fn(), drawImage }));
+    HTMLCanvasElement.prototype.toBlob = function (cb) {
+      cb(webpBlob());
+    };
+    const bitmap = { width: 1000, height: 1500, close: vi.fn() };
+    vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue(bitmap));
+
+    const variants = await buildCoverVariants(new File([new Uint8Array(8)], 'c.jpg', { type: 'image/jpeg' }));
+
+    // 1200 > 1000 natural width → skipped; 400 and 800 kept.
+    expect(variants.map((v) => v.width)).toEqual([400, 800]);
+    expect(variants.every((v) => v.blob.type === 'image/webp')).toBe(true);
+    expect(bitmap.close).toHaveBeenCalledOnce();
+  });
+
+  it('returns [] when the browser cannot encode WebP', async () => {
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({
+      fillStyle: '',
+      fillRect: vi.fn(),
+      drawImage: vi.fn(),
+    }));
+    HTMLCanvasElement.prototype.toBlob = function (cb) {
+      cb(new Blob([new Uint8Array(64)], { type: 'image/png' }));
+    };
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn().mockResolvedValue({ width: 1600, height: 2400, close: vi.fn() })
+    );
+
+    const variants = await buildCoverVariants(new File([new Uint8Array(8)], 'c.jpg', { type: 'image/jpeg' }));
+    expect(variants).toEqual([]);
+  });
+
+  it('ignores non-image input', async () => {
+    expect(
+      await buildCoverVariants(new File([new Uint8Array(8)], 'x.pdf', { type: 'application/pdf' }))
+    ).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { requireAdmin } from './_lib/auth.mjs';
 import { r2Client } from './_lib/r2.mjs';
-import { validateImageUpload, buildR2Key } from './_lib/media.mjs';
+import { validateImageUpload, buildR2Key, variantKey } from './_lib/media.mjs';
 
 /**
  * POST /api/upload-image
@@ -86,7 +86,37 @@ export default async function handler(req) {
     );
 
     const url = `${publicUrl.replace(/\/+$/, '')}/${key}`;
-    return Response.json({ url, key });
+
+    // ---------- 5. Responsive variants (optional, 1.3.5) ----------
+    // Keys always derive from the uploaded key, never from client paths, and a
+    // failed variant never costs us the original cover.
+    const base = publicUrl.replace(/\/+$/, '');
+    const variants = [];
+    for (const variant of Array.isArray(body?.variants) ? body.variants : []) {
+      try {
+        const vKey = variantKey(key, variant?.width);
+        if (!vKey || !variant?.base64) continue;
+        const vBuffer = Buffer.from(variant.base64, 'base64');
+        if (vBuffer.length === 0 || vBuffer.length > MAX_BYTES) continue;
+        const vChecked = validateImageUpload(vBuffer, 'image/webp');
+        if (!vChecked || vChecked.mime !== 'image/webp') continue;
+        await s3.send(
+          new PutObjectCommand({
+            Bucket: bucket,
+            Key: vKey,
+            Body: vBuffer,
+            ContentType: 'image/webp',
+            ContentDisposition: 'inline',
+            CacheControl: 'public, max-age=31536000, immutable',
+          })
+        );
+        variants.push({ width: Number(variant.width), key: vKey, url: `${base}/${vKey}` });
+      } catch (err) {
+        console.error('upload-image variant error:', err);
+      }
+    }
+
+    return Response.json({ url, key, variants });
   } catch (err) {
     console.error('upload-image error:', err);
     return Response.json({ error: 'حدث خطأ أثناء الرفع — حاول مجددًا' }, { status: 500 });
