@@ -1,6 +1,7 @@
 import { handleUploadImage } from './api/upload-image.js';
 import { handleDeleteImage } from './api/delete-image.js';
 import { handleCoverSource } from './api/cover-source.js';
+import { handleCoverVariants } from './api/cover-variants.js';
 import { loadIdentity, loadItemMeta, loadSitemapPaths, siteUrl } from './lib/identity.js';
 import { errorResponse, renderManifest, renderRobots, renderSitemap, rewriteHtml } from './lib/seo.js';
 
@@ -20,6 +21,7 @@ const API_ROUTES = {
   '/api/upload-image': handleUploadImage,
   '/api/delete-image': handleDeleteImage,
   '/api/cover-source': handleCoverSource,
+  '/api/cover-variants': handleCoverVariants,
 };
 
 const CACHE = { 'cache-control': 'public, max-age=60' };

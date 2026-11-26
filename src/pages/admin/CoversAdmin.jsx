@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
-import { adminGetBooks, uploadR2File } from '../../lib/admin';
+import { adminGetBooks, hasCoverVariants, uploadCoverVariants } from '../../lib/admin';
 import { buildCoverVariants, coverVariantUrl, blobToBase64 } from '../../lib/images';
 import { R2_PREFIX } from '../../lib/constants';
 import PageHeader from '../../components/admin/PageHeader';
@@ -12,9 +12,11 @@ import { IconImage } from '../../components/icons';
  * Upgrade existing covers to 400/800/1200 WebP variants (1.3.6).
  *
  * Covers uploaded before 1.3.6 only have their single original, so the
- * storefront silently serves that file. This page re-encodes them in the same
- * browser pipeline as a fresh upload. Every step is idempotent: variant keys
- * are derived from the original, so re-running just overwrites.
+ * storefront serves that file. This page re-encodes them in the same browser
+ * pipeline as a fresh upload and stores ONLY the variants via
+ * `/api/cover-variants` — the book keeps its existing cover URL.
+ *
+ * Each cover is probed first, so re-running it upgrades nothing twice.
  *
  * The bytes are read through `/api/cover-source` (same-origin) because the
  * public r2.dev bucket sends no CORS headers, which would taint the canvas.
@@ -46,7 +48,7 @@ export default function CoversAdmin() {
   const [upgrading, setUpgrading] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [failures, setFailures] = useState([]);
-  const [upgraded, setUpgraded] = useState(0);
+  const [status, setStatus] = useState({}); // book.id -> 'done' | 'failed'
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -65,17 +67,42 @@ export default function CoversAdmin() {
 
   const targets = useMemo(() => (books || []).filter((b) => coverKeyOf(b.cover_image)), [books]);
 
+  const markDone = useCallback(
+    async (list) => {
+      const flags = await Promise.all(
+        list.map((b) => hasCoverVariants(coverKeyOf(b.cover_image), token).catch(() => false))
+      );
+      setStatus((prev) => {
+        const next = { ...prev };
+        list.forEach((b, i) => {
+          if (flags[i]) next[b.id] = 'done';
+        });
+        return next;
+      });
+    },
+    [token]
+  );
+
+  useEffect(() => {
+    if (targets.length) markDone(targets);
+  }, [targets, markDone]);
+
   const upgradeAll = async () => {
     if (upgrading) return;
+    // Only covers that have no variants yet — re-running is a real no-op.
+    const queue = targets.filter((b) => status[b.id] !== 'done');
+    if (!queue.length) {
+      show('كل الأغلفة مُرقّاة بالفعل');
+      return;
+    }
     setUpgrading(true);
     setFailures([]);
-    setUpgraded(0);
-    setProgress({ done: 0, total: targets.length });
-    // Local counter: the state setter's value is stale inside this async loop.
+    setProgress({ done: 0, total: queue.length });
+    // Local counters: the state setters' values are stale inside this async loop.
     let done = 0;
     let failed = 0;
     try {
-      for (const book of targets) {
+      for (const book of queue) {
         const key = coverKeyOf(book.cover_image);
         try {
           const blob = await fetchCoverBlob(key, token);
@@ -91,22 +118,13 @@ export default function CoversAdmin() {
               base64: await blobToBase64(variant.blob),
             });
           }
-          // The upload handler derives the variant keys from the original key
-          // it creates, so the name must reproduce that original key's stem.
-          const saved = await uploadR2File(
-            {
-              name: key.replace(/^covers\//, '').replace(/\.[^.]+$/, ''),
-              type: 'image/webp',
-              base64: await blobToBase64(blob),
-            },
-            token,
-            payload
-          );
-          if (!(saved.variants || []).length) throw new Error('لم تُحفظ النسخ');
+          // Writes ONLY the -400/-800/-1200.webp objects for this existing key.
+          await uploadCoverVariants(key, payload, token);
           done += 1;
-          setUpgraded(done);
+          setStatus((s) => ({ ...s, [book.id]: 'done' }));
         } catch (err) {
           failed += 1;
+          setStatus((s) => ({ ...s, [book.id]: 'failed' }));
           setFailures((list) => [...list, { title: book.title_ar, message: err.message }]);
         } finally {
           setProgress((p) => ({ ...p, done: p.done + 1 }));
@@ -181,7 +199,8 @@ export default function CoversAdmin() {
           </thead>
           <tbody>
             {targets.map((book) => {
-              const key = coverKeyOf(book.cover_image);
+              const variant = coverVariantUrl(book.cover_image, 400);
+              const state = status[book.id];
               return (
                 <tr key={book.id} className="border-t border-line/60">
                   <td className="px-3 py-2">
@@ -199,8 +218,16 @@ export default function CoversAdmin() {
                       الأصل
                     </a>
                   </td>
-                  <td className="px-3 py-2 text-xs text-soft">
-                    {key && coverVariantUrl(book.cover_image, 400) ? 'جاهز للتوليد' : '—'}
+                  <td className="px-3 py-2 text-xs">
+                    {!variant ? (
+                      <span className="text-soft">—</span>
+                    ) : state === 'done' ? (
+                      <span className="font-bold text-emerald-700">✓ مُرقّى</span>
+                    ) : state === 'failed' ? (
+                      <span className="font-bold text-danger">تعذّرت</span>
+                    ) : (
+                      <span className="text-soft">بانتظار الترقية</span>
+                    )}
                   </td>
                 </tr>
               );

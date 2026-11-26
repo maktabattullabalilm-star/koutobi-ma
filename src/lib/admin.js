@@ -10,7 +10,7 @@ export {
   adminGetBooks,
   adminUpdateBook,
 } from './admin/books';
-export { deleteR2Object, uploadR2File } from './admin/storage';
+export { deleteR2Object, uploadR2File, uploadCoverVariants, hasCoverVariants } from './admin/storage';
 export {
   adminCreateBookImage,
   adminDeleteBookImage,
