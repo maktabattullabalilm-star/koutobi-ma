@@ -35,6 +35,8 @@ Templates live in `templates/client.env.template` and
 | `scripts/oc.sh <slug>` | Start OpenCode with that client's MCP config |
 | `scripts/setup-client-db.sh <slug>` | Bootstrap a fresh DB (schema + migrations, optional seed) |
 | `scripts/deploy.sh <slug>` | Validate + build + deploy that client |
+| `scripts/ship.sh <slug>` | Deploy **and** `git push` the matching code to that client's remote |
+| `scripts/status.sh` | App version, active client, git state and last deploy at a glance |
 
 `scripts/deploy.sh` refuses to run if `meta.json` and `.env` disagree about the
 Supabase project or domain, and it links `.env.local` so the build bakes the
@@ -114,9 +116,14 @@ Then in the Supabase dashboard:
 
 ```bash
 scripts/use-client.sh maktaba     # local dev now points at the client
-scripts/deploy.sh maktaba         # verify + build + deploy
-git push maktaba main             # publish the same code to their repo
+scripts/ship.sh maktaba           # verify + build + deploy + git push, in one
 ```
+
+`scripts/ship.sh` refuses to run with uncommitted changes (pass
+`-m "commit message"` to commit everything first), because a deploy builds the
+working tree while `git push` only sends commits. Use `scripts/deploy.sh maktaba`
+if you want to deploy without pushing, and `scripts/status.sh` to see the active
+client, version, git state and last deploy.
 
 The deploy script requires `WORKER_NAME`, `R2_BUCKET` and `SITE_URL` from the
 client's env, and writes them (plus the public Supabase URL/anon key) into the

@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import { getCategories } from '../lib/api';
 import { buildCategoryTree } from '../lib/catalog';
-import { IconCart, IconChevronDown, IconClose, IconMenu } from './icons';
+import { IconCart, IconChevronDown, IconChevronLeft, IconChevronRight, IconClose, IconMenu } from './icons';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -87,6 +87,7 @@ export default function Header() {
   const [edges, setEdges] = useState({ start: false, end: false });
   const closeTimer = useRef(null);
   const scrollRef = useRef(null);
+  const endSignRef = useRef(undefined);
   const navigate = useNavigate();
   const location = useLocation();
   const tree = useMemo(() => buildCategoryTree(categories), [categories]);
@@ -137,6 +138,24 @@ export default function Header() {
   const scheduleClose = () => {
     clearTimeout(closeTimer.current);
     closeTimer.current = setTimeout(() => setOpenMenu(null), 150);
+  };
+
+  // RTL-aware horizontal paging: detect once whether scrollLeft goes negative
+  // (modern spec) or positive (legacy) toward the inline-end, then page by 60%.
+  const scrollRowBy = (dir) => {
+    const el = scrollRef.current;
+    if (!el) return;
+    if (endSignRef.current === undefined) {
+      const before = el.scrollLeft;
+      el.scrollLeft = -1;
+      endSignRef.current = el.scrollLeft < 0 ? -1 : 1;
+      el.scrollLeft = before;
+    }
+    const step = Math.max(180, Math.round(el.clientWidth * 0.6));
+    el.scrollBy({
+      left: (dir === 'end' ? endSignRef.current : -endSignRef.current) * step,
+      behavior: 'smooth',
+    });
   };
 
   const submitSearch = (e) => {
@@ -264,16 +283,36 @@ export default function Header() {
               </HashLink>
             </div>
             {edges.start && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 start-0 w-14 bg-linear-to-l from-white to-transparent"
-              />
+              <>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 start-0 w-14 bg-linear-to-l from-white to-transparent"
+                />
+                <button
+                  type="button"
+                  onClick={() => scrollRowBy('start')}
+                  aria-label="عرض التصنيفات السابقة"
+                  className="absolute start-0.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-brand text-white shadow-md transition hover:bg-brand-dark"
+                >
+                  <IconChevronRight width={16} height={16} />
+                </button>
+              </>
             )}
             {edges.end && (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 end-0 w-14 bg-linear-to-r from-white to-transparent"
-              />
+              <>
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 end-0 w-14 bg-linear-to-r from-white to-transparent"
+                />
+                <button
+                  type="button"
+                  onClick={() => scrollRowBy('end')}
+                  aria-label="عرض المزيد من التصنيفات"
+                  className="absolute end-0.5 top-1/2 z-10 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full bg-brand text-white shadow-md transition hover:bg-brand-dark"
+                >
+                  <IconChevronLeft width={16} height={16} />
+                </button>
+              </>
             )}
           </div>
         </div>

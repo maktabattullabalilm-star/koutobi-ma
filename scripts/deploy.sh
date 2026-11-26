@@ -145,7 +145,7 @@ console.log(`worker: ${config.name}, bucket: ${bucket}, site: ${siteUrl}`);
 NODE
 
 if $dry_run; then
-  echo "DRY RUN: would run 'npm run verify && npm run build && npx wrangler deploy --config .wrangler.client.jsonc' with the env above."
+  echo "DRY RUN: would run 'npm run verify && npm run build && wrangler deploy --config .wrangler.client.jsonc' with the env above."
   exit 0
 fi
 
@@ -153,7 +153,7 @@ if [ "$skip_verify" = false ]; then
   npm run verify
 fi
 npm run build
-npx wrangler deploy --config "$client_config"
+wrangler deploy --config "$client_config"
 
 node - "$meta" "$root/package.json" <<'NODE'
 const fs = require('fs');

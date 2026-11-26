@@ -27,6 +27,8 @@
     "client:new": "bash scripts/new-client.sh",
     "client:use": "bash scripts/use-client.sh",
     "client:deploy": "bash scripts/deploy.sh",
+    "ship": "bash scripts/ship.sh",
+    "status": "bash scripts/status.sh",
     "functions:dev": "netlify functions:invoke --name upload-image"
   },
   "dependencies": {
