@@ -10,7 +10,7 @@ import BookCover from './BookCover';
 import PackCover from './PackCover';
 import { Button } from '@/components/ui/button';
 
-function ProductCard({ book }) {
+function ProductCard({ book, sizes }) {
   const { add } = useCart();
   const { show } = useToast();
   const { whatsapp: waNumber } = useSiteContact();
@@ -34,6 +34,7 @@ function ProductCard({ book }) {
             alt={book.title_ar}
             className="absolute inset-0 h-full w-full"
             imgClassName="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+            sizes={sizes}
             soldOut={soldOut}
           />
         )}

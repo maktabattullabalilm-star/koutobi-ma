@@ -160,6 +160,7 @@ export default function SearchAutocomplete({
                 alt=""
                 className="h-14 w-10 shrink-0 rounded"
                 imgClassName="h-full w-full object-cover"
+                sizes="40px"
               />
               <span className="min-w-0 flex-1">
                 <span dir="auto" className="block truncate text-sm font-semibold text-ink">

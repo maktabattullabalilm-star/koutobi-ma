@@ -6,7 +6,7 @@ import { generalInquiryLink } from '../lib/whatsapp';
 import { useSiteContact } from '../hooks/useSiteContact';
 import { useStorefrontContent } from '../hooks/useStorefrontContent';
 import { useBooksPerRow } from '../hooks/useBooksPerRow';
-import { booksGridClass } from '../lib/booksGrid';
+import { booksGridClass, booksGridSizes } from '../lib/booksGrid';
 import { normalizeHeroSlides } from '../lib/hero';
 import HeroCarousel from '../components/HeroCarousel';
 import ProductCard from '../components/ProductCard';
@@ -60,7 +60,9 @@ export default function Home() {
   const savedContent = useStorefrontContent();
   const section = (key) => savedContent?.[key];
   const hero = section('home_hero');
-  const heroSlides = normalizeHeroSlides(hero?.content);
+  // Memoized: a fresh array each render defeated HeroCarousel's memo and made
+  // the full sort (with a Date allocation per comparison) run on every render.
+  const heroSlides = useMemo(() => normalizeHeroSlides(hero?.content), [hero]);
   const categoriesCopy = section('home_categories');
   const newestCopy = section('home_newest');
   const featuredCopy = section('home_featured');
@@ -77,10 +79,15 @@ export default function Home() {
 
   const booksPerRow = useBooksPerRow();
   const gridClass = booksGridClass(booksPerRow);
-  const featured = books.filter((b) => b.is_featured).slice(0, 8);
-  const newest = [...books]
-    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-    .slice(0, booksPerRow);
+  const gridSizes = booksGridSizes(booksPerRow);
+  const featured = useMemo(() => books.filter((b) => b.is_featured).slice(0, 8), [books]);
+  const newest = useMemo(
+    () =>
+      [...books]
+        .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
+        .slice(0, booksPerRow),
+    [books, booksPerRow]
+  );
 
   if (!savedContent) {
     return <div className="container-x py-20 text-center text-sm text-soft">جارٍ التحميل…</div>;
@@ -175,7 +182,7 @@ export default function Home() {
             </div>
             <div className={gridClass}>
               {newest.map((b) => (
-                <ProductCard key={b.id} book={b} />
+                <ProductCard key={b.id} book={b} sizes={gridSizes} />
               ))}
             </div>
           </div>
@@ -200,7 +207,7 @@ export default function Home() {
           </div>
           <div className={gridClass}>
             {featured.map((b) => (
-              <ProductCard key={b.id} book={b} />
+              <ProductCard key={b.id} book={b} sizes={gridSizes} />
             ))}
           </div>
         </section>
@@ -217,7 +224,7 @@ export default function Home() {
           </div>
           <div className={gridClass}>
             {bundles.slice(0, booksPerRow).map((bundle) => (
-              <ProductCard key={bundle.id} book={bundle} />
+              <ProductCard key={bundle.id} book={bundle} sizes={gridSizes} />
             ))}
           </div>
         </section>

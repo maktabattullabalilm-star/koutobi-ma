@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useBooks, useBundles, useCategories } from '../hooks/useCatalog';
 import { useHead } from '../hooks/useHead';
@@ -10,7 +10,7 @@ import { generalInquiryLink } from '../lib/whatsapp';
 import { useSiteContact } from '../hooks/useSiteContact';
 import { useStorefrontContent } from '../hooks/useStorefrontContent';
 import { useBooksPerRow } from '../hooks/useBooksPerRow';
-import { booksGridClass } from '../lib/booksGrid';
+import { booksGridClass, booksGridSizes } from '../lib/booksGrid';
 import ProductCard from '../components/ProductCard';
 import SearchBox from '../components/SearchBox';
 import { IconSearch } from '../components/icons';
@@ -57,6 +57,7 @@ export default function Catalog() {
   const catalogSection = useStorefrontContent()?.catalog;
   const catalogTagline = catalogSection?.visible ? catalogSection.content.tagline : '';
   const booksPerRow = useBooksPerRow();
+  const gridSizes = booksGridSizes(booksPerRow);
   const { categories, error: catsError, loading: catsLoading } = useCategories();
   const roots = useMemo(() => categories.filter((c) => (c.depth || 0) === 0), [categories]);
   const selected = useMemo(() => categories.find((c) => c.name === category), [categories, category]);
@@ -70,10 +71,25 @@ export default function Catalog() {
     [categories, selected]
   );
   const activeRoot = trail[0]?.name;
-  const { books, error: booksError, loading: booksLoading } = useBooks({ category, categories: scope });
+  // A category deep-link would otherwise fetch twice: once with an empty scope
+  // (categories not loaded yet) and again once the subtree names arrive. Wait
+  // for categories when a specific category is selected; 'all' needs nothing.
+  const scopeReady = category === 'all' || catsLoading === false;
+  const {
+    books,
+    error: booksError,
+    loading: booksLoading,
+  } = useBooks({ category, categories: scope, enabled: scopeReady });
   const totalBooks = categories.totalBooks ?? books.length;
   const { bundles, error: bundlesError, loading: bundlesLoading } = useBundles();
   const [search, setSearch] = useState(q);
+  const searchTimer = useRef(null);
+  useEffect(
+    () => () => {
+      if (searchTimer.current) clearTimeout(searchTimer.current);
+    },
+    []
+  );
   useEffect(() => {
     setSearch((current) => (current.trim() === q ? current : q));
   }, [q]);
@@ -95,11 +111,19 @@ export default function Catalog() {
         : category === 'all'
           ? 'جميع الكتب والباقات'
           : category;
-  const packCount = (name) =>
-    filterBundles(bundles, {
-      type: 'packs',
-      scope: name === 'all' ? undefined : categoryScopeNames(categories, name),
-    }).length;
+  // One pass over categories+bundles instead of rebuilding two Maps and a Set
+  // per bundle for every chip, on every render (and every keystroke).
+  const packCounts = useMemo(() => {
+    const map = new Map();
+    for (const c of categories) {
+      map.set(
+        c.name,
+        filterBundles(bundles, { type: 'packs', scope: categoryScopeNames(categories, c.name) }).length
+      );
+    }
+    return map;
+  }, [categories, bundles]);
+  const packCount = (name) => (name === 'all' ? bundles.length : (packCounts.get(name) ?? 0));
   useHead({
     title: q ? `نتائج البحث: ${q}` : heading,
     path: `/catalog${params.toString() ? `?${params.toString()}` : ''}`,
@@ -144,13 +168,18 @@ export default function Catalog() {
 
   const changeSearch = (value) => {
     setSearch(value);
-    const next = new URLSearchParams(params);
-    const trimmed = value.trim();
-    if (trimmed) next.set('q', trimmed);
-    else next.delete('q');
-    next.delete('page');
-    next.delete('all');
-    setParams(next, { replace: true });
+    // Debounced: writing the URL per keystroke caused a history.replaceState and
+    // a full page re-render (plus a full search pass) on every character.
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      const next = new URLSearchParams(params);
+      const trimmed = value.trim();
+      if (trimmed) next.set('q', trimmed);
+      else next.delete('q');
+      next.delete('page');
+      next.delete('all');
+      setParams(next, { replace: true });
+    }, 250);
   };
 
   const setPage = (page) => updateParams({ page: page <= 1 ? null : page, all: null });
@@ -392,7 +421,7 @@ export default function Catalog() {
       ) : (
         <div className={booksGridClass(booksPerRow)}>
           {visibleBooks.map((b) => (
-            <ProductCard key={b.id} book={b} />
+            <ProductCard key={b.id} book={b} sizes={gridSizes} />
           ))}
         </div>
       )}

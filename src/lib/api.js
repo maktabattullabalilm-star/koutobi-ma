@@ -12,8 +12,7 @@ const CATALOG_FETCH_LIMIT = 1000;
 /**
  * Coalesce identical reads that start in the same tick. Header, Footer and the
  * page hook each ask for categories/bundles on mount; without this they issue
- * the same Supabase queries 3× (6 round-trips for categories alone). Unlike a
- * TTL cache this never serves stale data to a later navigation.
+ * the same Supabase queries 3× (6 round-trips for categories alone).
  */
 const inFlight = new Map();
 function dedupe(key, loader) {
@@ -28,6 +27,37 @@ function dedupe(key, loader) {
   inFlight.set(key, promise);
   return promise;
 }
+
+/**
+ * Short-lived cache on top of `dedupe` for data that is identical for everyone
+ * and changes only when the admin edits it. Without it every SPA navigation
+ * re-downloads categories, bundles and store pages. `invalidate(key)` lets an
+ * admin mutation drop an entry immediately.
+ */
+const cacheStore = new Map();
+function cached(key, ttlMs, loader) {
+  const hit = cacheStore.get(key);
+  if (hit && Date.now() - hit.at < ttlMs) return hit.promise;
+  const promise = dedupe(key, loader);
+  cacheStore.set(key, { at: Date.now(), promise });
+  // A failed read must never be cached — the next caller retries.
+  promise.catch(() => {
+    if (cacheStore.get(key)?.promise === promise) cacheStore.delete(key);
+  });
+  return promise;
+}
+/** Drop one cached read (or every read whose key starts with `prefix`). */
+export function invalidate(prefix = '') {
+  if (!prefix) cacheStore.clear();
+  else for (const key of [...cacheStore.keys()]) if (key.startsWith(prefix)) cacheStore.delete(key);
+}
+
+const TTL_CATEGORIES = 60 * 1000;
+const TTL_BUNDLES = 5 * 60 * 1000;
+
+/** Fields a product card needs — `description_ar` alone is ~1 KB per row. */
+const BOOK_CARD_FIELDS =
+  'id, title_ar, subtitle_ar, author_ar, category, categories, publisher_ar, price, old_price, cover_image, stock_qty, is_out_of_stock, is_new, is_featured, created_at, updated_at';
 
 // ---------- Catalog (customer side) ----------
 
@@ -92,17 +122,21 @@ export async function getBookSearchIndex() {
   }
 }
 
-export function getBooks({ category, categories, q, limit } = {}) {
-  return dedupe(`books:${JSON.stringify({ category, categories, q, limit })}`, () =>
-    readBooks({ category, categories, q, limit })
+export function getBooks({ category, categories, q, limit, withImages = false } = {}) {
+  return dedupe(`books:${JSON.stringify({ category, categories, q, limit, withImages })}`, () =>
+    readBooks({ category, categories, q, limit, withImages })
   );
 }
 
-async function readBooks({ category, categories, q, limit }) {
+async function readBooks({ category, categories, q, limit, withImages }) {
   const sb = supabase;
   if (!sb) throw new Error(NOT_CONFIGURED);
 
-  let query = sb.from('books').select('*').eq('is_active', true).order('created_at', { ascending: false });
+  let query = sb
+    .from('books')
+    .select(BOOK_CARD_FIELDS)
+    .eq('is_active', true)
+    .order('created_at', { ascending: false });
 
   const scope = Array.isArray(categories) ? categories.filter(Boolean) : [];
   if (scope.length) query = query.overlaps('categories', scope);
@@ -115,7 +149,9 @@ async function readBooks({ category, categories, q, limit }) {
 
   const { data, error } = await query;
   if (error) throw new Error(error.message);
-  return attachImages((data || []).map(normalizeBook));
+  const rows = (data || []).map(normalizeBook);
+  // Gallery rows are only read on the book page — never pay for them on a list.
+  return withImages ? attachImages(rows) : rows;
 }
 
 function normalizeBundle(row) {
@@ -135,7 +171,7 @@ function normalizeBundle(row) {
 }
 
 export function getBundles() {
-  return dedupe('bundles', readBundles);
+  return cached('bundles', TTL_BUNDLES, readBundles);
 }
 
 async function readBundles() {
@@ -197,7 +233,7 @@ export async function getBook(id) {
 }
 
 export function getCategories() {
-  return dedupe('categories', readCategories);
+  return cached('categories', TTL_CATEGORIES, readCategories);
 }
 
 async function readCategories() {
@@ -272,7 +308,7 @@ export async function getRelatedBooks(book, limit = 4) {
         : [];
   if (!scope.length) return [];
   // Ask the server for a bounded page; related cards only need cover images.
-  const all = await getBooks({ categories: scope, limit: limit + 1 });
+  const all = await getBooks({ categories: scope, limit: limit + 1, withImages: true });
   return all.filter((b) => b.id !== book.id).slice(0, limit);
 }
 

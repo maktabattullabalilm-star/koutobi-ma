@@ -3,4 +3,4 @@
 // every shipped change is a PATCH; MINOR only for an explicitly designated
 // milestone; MAJOR for redesign/breaking changes/hand-over
 // (always reset every number to the right of the bumped one to 0).
-export const APP_VERSION = '1.3.7';
+export const APP_VERSION = '1.3.8';

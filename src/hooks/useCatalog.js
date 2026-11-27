@@ -6,7 +6,7 @@ import { getBook, getBooks, getBundles, getCategories } from '../lib/api';
  * everywhere — replaces the per-page useEffect+useState+Promise.all copies.
  */
 
-function useAsync(fetchFn, args) {
+function useAsync(fetchFn, args, { enabled = true } = {}) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
@@ -16,25 +16,36 @@ function useAsync(fetchFn, args) {
   const key = JSON.stringify(args);
   const argsRef = useRef(args);
   argsRef.current = args;
+  // Request id guard: without it, a slow first request resolving after a newer
+  // one overwrites the newer result (wrong category shown under the heading).
+  const requestId = useRef(0);
 
   const reload = useCallback(() => {
+    const id = ++requestId.current;
     setLoading(true);
     setError('');
     fetchFn(...argsRef.current)
-      .then((d) => setData(d))
-      .catch((e) => setError(e?.message || 'تعذّر تحميل البيانات'))
-      .finally(() => setLoading(false));
+      .then((d) => {
+        if (id === requestId.current) setData(d);
+      })
+      .catch((e) => {
+        if (id === requestId.current) setError(e?.message || 'تعذّر تحميل البيانات');
+      })
+      .finally(() => {
+        if (id === requestId.current) setLoading(false);
+      });
   }, [fetchFn]);
 
   useEffect(() => {
+    if (!enabled) return;
     reload();
-  }, [reload, key]);
+  }, [reload, key, enabled]);
 
   return { data, error, loading, reload };
 }
 
-export function useBooks({ category, categories, q } = {}) {
-  const { data, error, loading, reload } = useAsync(getBooks, [{ category, categories, q }]);
+export function useBooks({ category, categories, q, enabled = true } = {}) {
+  const { data, error, loading, reload } = useAsync(getBooks, [{ category, categories, q }], { enabled });
   return { books: data || [], error, loading, reload };
 }
 

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { IconCheck } from './icons';
 
 const ToastCtx = createContext(null);
@@ -18,8 +18,12 @@ export function ToastProvider({ children }) {
     timer.current = setTimeout(() => setToast(null), tone === 'error' ? 5000 : 2600);
   }, []);
 
+  // A fresh object literal here would re-render every useToast() consumer in the
+  // app on each show/hide (33 files). `show` is stable, so the value can be too.
+  const value = useMemo(() => ({ show }), [show]);
+
   return (
-    <ToastCtx.Provider value={{ show }}>
+    <ToastCtx.Provider value={value}>
       {children}
       {toast && (
         <div className="fixed bottom-20 inset-x-0 z-50 flex justify-center px-4">

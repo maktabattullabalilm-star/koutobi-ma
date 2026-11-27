@@ -1,7 +1,7 @@
 import { useBundles } from '../hooks/useCatalog';
 import { useHead } from '../hooks/useHead';
 import { useBooksPerRow } from '../hooks/useBooksPerRow';
-import { booksGridClass } from '../lib/booksGrid';
+import { booksGridClass, booksGridSizes } from '../lib/booksGrid';
 import ProductCard from '../components/ProductCard';
 import { IconBook } from '../components/icons';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -10,6 +10,7 @@ export default function Packs() {
   useHead({ title: 'الباقات', path: '/packs' });
   const { bundles, error, loading } = useBundles();
   const booksPerRow = useBooksPerRow();
+  const gridSizes = booksGridSizes(booksPerRow);
 
   return (
     <div className="container-x py-8">
@@ -41,7 +42,7 @@ export default function Packs() {
       ) : (
         <div className={booksGridClass(booksPerRow)}>
           {bundles.map((bundle) => (
-            <ProductCard key={bundle.id} book={bundle} />
+            <ProductCard key={bundle.id} book={bundle} sizes={gridSizes} />
           ))}
         </div>
       )}

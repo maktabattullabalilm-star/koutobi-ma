@@ -116,7 +116,10 @@ export default function Header() {
     const update = () => {
       const max = el.scrollWidth - el.clientWidth;
       const pos = Math.abs(el.scrollLeft);
-      setEdges({ start: pos > 1, end: max - pos > 1 });
+      const next = { start: pos > 1, end: max - pos > 1 };
+      // Scroll fires continuously; a fresh object each time re-rendered the whole
+      // header (and nav) on every tick. Only commit when the state really changes.
+      setEdges((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
     };
     update();
     el.addEventListener('scroll', update, { passive: true });

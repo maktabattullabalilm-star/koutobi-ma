@@ -14,7 +14,7 @@ import { Card } from '@/components/ui/card';
 import { IconBook, IconCart, IconHeadset } from '../components/icons';
 import { useStorefrontContent } from '../hooks/useStorefrontContent';
 import { useBooksPerRow } from '../hooks/useBooksPerRow';
-import { booksGridClass } from '../lib/booksGrid';
+import { booksGridClass, booksGridSizes } from '../lib/booksGrid';
 
 function Spec({ label, value }) {
   if (!value) return null;
@@ -46,6 +46,7 @@ export default function BookDetail() {
   const { show } = useToast();
   const navigate = useNavigate();
   const booksPerRow = useBooksPerRow();
+  const gridSizes = booksGridSizes(booksPerRow);
   const productSection = useStorefrontContent()?.product_page;
   const productCopy = productSection?.content;
   const productVisible = productSection?.visible ?? false;
@@ -189,6 +190,7 @@ export default function BookDetail() {
                     alt=""
                     className="h-16 w-12"
                     imgClassName="h-full w-full object-cover"
+                    sizes="48px"
                   />
                 </button>
               ))}
@@ -364,7 +366,7 @@ export default function BookDetail() {
           </h2>
           <div className={booksGridClass(booksPerRow)}>
             {related.map((b) => (
-              <ProductCard key={b.id} book={b} />
+              <ProductCard key={b.id} book={b} sizes={gridSizes} />
             ))}
           </div>
         </section>

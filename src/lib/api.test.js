@@ -78,6 +78,7 @@ const {
   getCategories,
   getHiddenEditionSpecs,
   getRelatedBooks,
+  invalidate,
 } = await import('./api');
 
 const ROWS = [
@@ -119,6 +120,8 @@ beforeEach(() => {
     app_settings: [],
   };
   state.calls = [];
+  // Categories/bundles are TTL-cached; each case must start from a cold cache.
+  invalidate();
 });
 
 function callsFor(table, op) {

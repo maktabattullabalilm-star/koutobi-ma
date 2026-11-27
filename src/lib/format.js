@@ -2,12 +2,21 @@ import { CURRENCY, LOCALE } from './i18n';
 
 const CURRENCY_SUFFIX = { MAD: 'درهم' };
 
+// Intl.NumberFormat construction is the expensive part, and formatPrice runs once
+// or twice per product card — build it once per locale, not per call.
+const NUMBER_FORMATS = new Map();
+function numberFormat(locale) {
+  let fmt = NUMBER_FORMATS.get(locale);
+  if (!fmt) {
+    fmt = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+    NUMBER_FORMATS.set(locale, fmt);
+  }
+  return fmt;
+}
+
 export function formatPrice(n) {
   if (n == null || Number.isNaN(Number(n))) return '—';
-  return (
-    new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 2 }).format(Number(n)) +
-    ` ${CURRENCY_SUFFIX[CURRENCY] || CURRENCY}`
-  );
+  return numberFormat(LOCALE).format(Number(n)) + ` ${CURRENCY_SUFFIX[CURRENCY] || CURRENCY}`;
 }
 
 export function formatDate(iso) {

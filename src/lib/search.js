@@ -83,13 +83,29 @@ function searchFields(item, kind) {
   ];
 }
 
+/**
+ * Field tokens are derived only from the item, so cache them per item object.
+ * Without this, every keystroke re-ran normalization (NFKC + ~10 regexes) over
+ * 8 fields of every book — thousands of passes per character typed.
+ */
+const FIELD_CACHE = new WeakMap();
+
 function buildFields(item, kind) {
-  return searchFields(item, kind)
+  const key = kind === 'bundle' ? 'bundle' : 'book';
+  let perItem = FIELD_CACHE.get(item);
+  if (!perItem) {
+    perItem = {};
+    FIELD_CACHE.set(item, perItem);
+  }
+  if (perItem[key]) return perItem[key];
+  const fields = searchFields(item, kind)
     .map((field) => {
       const tokens = tokenize(field.value);
       return { ...field, tokens, normalized: tokens.join(' ') };
     })
     .filter((field) => field.tokens.length > 0);
+  perItem[key] = fields;
+  return fields;
 }
 
 /**
