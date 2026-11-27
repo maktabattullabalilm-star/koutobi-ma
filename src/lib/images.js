@@ -189,42 +189,69 @@ export function blobToBase64(blob) {
   });
 }
 
-/** Encode a decoded image at `width` (never upscaled) as WebP. */
+/**
+ * Encode a decoded image at `width` (never upscaled) as WebP.
+ * Returns { blob } on success or { reason } explaining why it could not encode.
+ */
 async function renderWebp(img, naturalW, naturalH, width, quality = 0.82) {
   const target = Math.min(Number(width) || 0, naturalW);
-  if (!target) return null;
+  if (!target) return { reason: 'too-small' };
   const d = fitDimensions(target, (target / naturalW) * naturalH, width);
   const canvas = document.createElement('canvas');
   canvas.width = d.width;
   canvas.height = d.height;
   const ctx = canvas.getContext('2d');
+  if (!ctx) return { reason: 'no-canvas' };
   ctx.drawImage(img, 0, 0, d.width, d.height);
   const blob = await canvasToBlob(canvas, 'image/webp', quality);
-  // Browsers without a WebP encoder silently return another type — skip then.
-  return blob.type === 'image/webp' ? blob : null;
+  // Browsers without a WebP encoder silently return another type.
+  return blob.type === 'image/webp' ? { blob } : { reason: 'no-webp-encode' };
 }
+
+/** Why a cover produced no variants — surfaced instead of one vague message. */
+export const VARIANT_SKIP_MESSAGES = {
+  'too-small': 'عرض الصورة أقل من 400px — لا يمكن إنشاء نسخ مصغّرة منها',
+  'no-webp-encode': 'المتصفح لا يستطيع ترميز WebP — استخدم Chrome أو Edge حديثاً',
+  'no-canvas': 'تعذّر تجهيز لوحة الرسم في المتصفح',
+  'not-image': 'الملف ليس صورة صالحة',
+  unknown: 'تعذّر إنشاء النسخ المصغّرة',
+};
 
 /**
  * Build the responsive variants from the same decoded bitmap as the original.
- * Returns the 400/800/1200 WebP blobs (skipping any the browser cannot encode
- * or that would upscale). Never throws for encoding problems: an empty list
- * means "upload just the original", exactly as before 1.3.5.
+ *
+ * Returns `{ variants, skipped, sourceWidth, sourceHeight }` so callers can tell
+ * "this image is too small to shrink" (a correct outcome) from a real failure.
+ * Only upscaling widths are dropped; a 238px cover legitimately has no variants.
  */
 export async function buildCoverVariants(file, widths = COVER_WIDTHS) {
-  if (!file || !file.type?.startsWith('image/')) return [];
+  if (!file || !file.type?.startsWith('image/')) {
+    return { variants: [], skipped: 'not-image', sourceWidth: 0, sourceHeight: 0 };
+  }
   const img = await decodeImage(file);
-  const naturalW = img.naturalWidth || img.width;
-  const naturalH = img.naturalHeight || img.height;
+  const naturalW = img.naturalWidth || img.width || 0;
+  const naturalH = img.naturalHeight || img.height || 0;
   try {
-    if (!naturalW || !naturalH) return [];
-    const out = [];
-    for (const width of widths) {
-      // A variant wider than the source would just upscale — skip it.
-      if (width > naturalW) continue;
-      const blob = await renderWebp(img, naturalW, naturalH, width);
-      if (blob) out.push({ width, blob });
+    if (!naturalW || !naturalH) {
+      return { variants: [], skipped: 'not-image', sourceWidth: 0, sourceHeight: 0 };
     }
-    return out;
+    const usable = widths.filter((w) => w <= naturalW);
+    if (!usable.length) {
+      return { variants: [], skipped: 'too-small', sourceWidth: naturalW, sourceHeight: naturalH };
+    }
+    const variants = [];
+    let reason = null;
+    for (const width of usable) {
+      const result = await renderWebp(img, naturalW, naturalH, width);
+      if (result.blob) variants.push({ width, blob: result.blob });
+      else reason = reason || result.reason;
+    }
+    return {
+      variants,
+      skipped: variants.length ? null : reason || 'unknown',
+      sourceWidth: naturalW,
+      sourceHeight: naturalH,
+    };
   } finally {
     img.close?.();
   }

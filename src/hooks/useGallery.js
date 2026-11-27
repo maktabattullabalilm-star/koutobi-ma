@@ -93,11 +93,11 @@ export function useGallery() {
       for (const f of files) {
         const { blob, ext } = await resizeImageToLimit(f);
         // Responsive variants are generated from the resized original so the
-        // storefront can serve 400/800/1200 WebP (1.3.5). An empty list simply
-        // means single-file uploads, as before.
+        // storefront can serve 400/800 WebP (1.3.6). An empty list simply means
+        // single-file uploads, as before.
         let variants = [];
         try {
-          variants = await buildCoverVariants(blob);
+          ({ variants } = await buildCoverVariants(blob));
         } catch {
           /* variant encoding is best-effort — never block staging the cover */
         }

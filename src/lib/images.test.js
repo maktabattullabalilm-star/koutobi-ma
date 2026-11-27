@@ -216,15 +216,40 @@ describe('buildCoverVariants (1.3.6)', () => {
     const bitmap = { width: 1000, height: 1500, close: vi.fn() };
     vi.stubGlobal('createImageBitmap', vi.fn().mockResolvedValue(bitmap));
 
-    const variants = await buildCoverVariants(new File([new Uint8Array(8)], 'c.jpg', { type: 'image/jpeg' }));
+    const built = await buildCoverVariants(new File([new Uint8Array(8)], 'c.jpg', { type: 'image/jpeg' }));
 
     // 1200 > 1000 natural width → skipped; 400 and 800 kept.
-    expect(variants.map((v) => v.width)).toEqual([400, 800]);
-    expect(variants.every((v) => v.blob.type === 'image/webp')).toBe(true);
+    expect(built.variants.map((v) => v.width)).toEqual([400, 800]);
+    expect(built.variants.every((v) => v.blob.type === 'image/webp')).toBe(true);
+    expect(built.skipped).toBeNull();
+    expect(built).toMatchObject({ sourceWidth: 1000, sourceHeight: 1500 });
     expect(bitmap.close).toHaveBeenCalledOnce();
   });
 
-  it('returns [] when the browser cannot encode WebP', async () => {
+  it('reports "too-small" (not a failure) when the source is under 400px', async () => {
+    const encode = vi.fn();
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => ({
+      fillStyle: '',
+      fillRect: vi.fn(),
+      drawImage: encode,
+    }));
+    HTMLCanvasElement.prototype.toBlob = function (cb) {
+      cb(webpBlob());
+    };
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn().mockResolvedValue({ width: 238, height: 424, close: vi.fn() })
+    );
+
+    const built = await buildCoverVariants(new File([new Uint8Array(8)], 'c.jpg', { type: 'image/jpeg' }));
+
+    expect(built.variants).toEqual([]);
+    expect(built.skipped).toBe('too-small');
+    expect(built).toMatchObject({ sourceWidth: 238, sourceHeight: 424 });
+    expect(encode).not.toHaveBeenCalled();
+  });
+
+  it('reports when the browser cannot encode WebP', async () => {
     HTMLCanvasElement.prototype.getContext = vi.fn(() => ({
       fillStyle: '',
       fillRect: vi.fn(),
@@ -238,13 +263,26 @@ describe('buildCoverVariants (1.3.6)', () => {
       vi.fn().mockResolvedValue({ width: 1600, height: 2400, close: vi.fn() })
     );
 
-    const variants = await buildCoverVariants(new File([new Uint8Array(8)], 'c.jpg', { type: 'image/jpeg' }));
-    expect(variants).toEqual([]);
+    const built = await buildCoverVariants(new File([new Uint8Array(8)], 'c.jpg', { type: 'image/jpeg' }));
+    expect(built.variants).toEqual([]);
+    expect(built.skipped).toBe('no-webp-encode');
   });
 
   it('ignores non-image input', async () => {
-    expect(
-      await buildCoverVariants(new File([new Uint8Array(8)], 'x.pdf', { type: 'application/pdf' }))
-    ).toEqual([]);
+    const built = await buildCoverVariants(
+      new File([new Uint8Array(8)], 'x.pdf', { type: 'application/pdf' })
+    );
+    expect(built.variants).toEqual([]);
+    expect(built.skipped).toBe('not-image');
+  });
+
+  it('reports no-canvas instead of crashing when the 2d context is unavailable', async () => {
+    HTMLCanvasElement.prototype.getContext = vi.fn(() => null);
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn().mockResolvedValue({ width: 1200, height: 1800, close: vi.fn() })
+    );
+    const built = await buildCoverVariants(new File([new Uint8Array(8)], 'c.jpg', { type: 'image/jpeg' }));
+    expect(built.skipped).toBe('no-canvas');
   });
 });

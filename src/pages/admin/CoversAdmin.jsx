@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
 import { ADMIN_LIST_PAGE_SIZE, adminGetBooks, hasCoverVariants, uploadCoverVariants } from '../../lib/admin';
-import { buildCoverVariants, coverVariantUrl, blobToBase64 } from '../../lib/images';
+import { buildCoverVariants, coverVariantUrl, blobToBase64, VARIANT_SKIP_MESSAGES } from '../../lib/images';
 import { R2_PREFIX } from '../../lib/constants';
 import PageHeader from '../../components/admin/PageHeader';
 import AdminPagination from '../../components/admin/AdminPagination';
@@ -51,7 +51,8 @@ export default function CoversAdmin() {
   const [upgrading, setUpgrading] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [failures, setFailures] = useState([]);
-  const [status, setStatus] = useState({}); // book.id -> 'done' | 'failed'
+  const [status, setStatus] = useState({}); // book.id -> 'done' | 'failed' | 'small:238' | 'skip:reason'
+  const abortRef = useRef(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -92,7 +93,76 @@ export default function CoversAdmin() {
     if (targets.length) markDone(targets);
   }, [targets, markDone]);
 
-  const upgradeAll = async () => {
+  /**
+   * Upgrade one list of books. Returns the counters; shared by the per-page
+   * button and the all-pages run. Honours `abortRef` between covers.
+   */
+  const runUpgrade = async (list, { totalForProgress = list.length } = {}) => {
+    setFailures([]);
+    setProgress({ done: 0, total: totalForProgress });
+    // Local counters: the state setters' values are stale inside this async loop.
+    let done = 0;
+    let failed = 0;
+    let skipped = 0;
+    let processed = 0;
+    for (const book of list) {
+      if (abortRef.current) break;
+      const key = coverKeyOf(book.cover_image);
+      processed += 1;
+      try {
+        const blob = await fetchCoverBlob(key, token);
+        const built = await buildCoverVariants(blob);
+        if (!built.variants.length) {
+          // "Too small" is a correct outcome, not a failure: a 238px cover has
+          // nothing to shrink. Report it as skipped with the real reason.
+          const reason = built.skipped || 'unknown';
+          skipped += 1;
+          setStatus((s) => ({
+            ...s,
+            [book.id]: reason === 'too-small' ? `small:${built.sourceWidth}` : `skip:${reason}`,
+          }));
+          if (reason !== 'too-small') {
+            setFailures((fl) => [
+              ...fl,
+              {
+                title: book.title_ar,
+                message: VARIANT_SKIP_MESSAGES[reason] || VARIANT_SKIP_MESSAGES.unknown,
+              },
+            ]);
+          }
+          continue;
+        }
+        const payload = [];
+        for (const variant of built.variants) {
+          payload.push({
+            width: variant.width,
+            type: 'image/webp',
+            base64: await blobToBase64(variant.blob),
+          });
+        }
+        // Writes ONLY the -400/-800.webp objects for this existing key.
+        await uploadCoverVariants(key, payload, token);
+        done += 1;
+        setStatus((s) => ({ ...s, [book.id]: 'done' }));
+      } catch (err) {
+        failed += 1;
+        setStatus((s) => ({ ...s, [book.id]: 'failed' }));
+        setFailures((fl) => [...fl, { title: book.title_ar, message: err.message }]);
+      } finally {
+        setProgress((p) => ({ ...p, done: p.done + 1 }));
+      }
+    }
+    return { done, failed, skipped, processed };
+  };
+
+  const summarize = ({ done, failed, skipped }) => {
+    const parts = [`${done} مُرقّى`];
+    if (skipped) parts.push(`${skipped} صغيرة/متخطّاة`);
+    if (failed) parts.push(`${failed} تعذّرت`);
+    show(parts.join(' · '));
+  };
+
+  const upgradePage = async () => {
     if (upgrading) return;
     // Only covers that have no variants yet — re-running is a real no-op.
     const queue = targets.filter((b) => status[b.id] !== 'done');
@@ -100,52 +170,54 @@ export default function CoversAdmin() {
       show('كل الأغلفة مُرقّاة بالفعل');
       return;
     }
+    abortRef.current = false;
     setUpgrading(true);
-    setFailures([]);
-    setProgress({ done: 0, total: queue.length });
-    // Local counters: the state setters' values are stale inside this async loop.
-    let done = 0;
-    let failed = 0;
     try {
-      for (const book of queue) {
-        const key = coverKeyOf(book.cover_image);
-        try {
-          const blob = await fetchCoverBlob(key, token);
-          const variants = await buildCoverVariants(blob);
-          if (!variants.length) {
-            throw new Error('تعذّر إنشاء النسخ المصغّرة (WebP غير مدعوم)');
-          }
-          const payload = [];
-          for (const variant of variants) {
-            payload.push({
-              width: variant.width,
-              type: 'image/webp',
-              base64: await blobToBase64(variant.blob),
-            });
-          }
-          // Writes ONLY the -400/-800/-1200.webp objects for this existing key.
-          await uploadCoverVariants(key, payload, token);
-          done += 1;
-          setStatus((s) => ({ ...s, [book.id]: 'done' }));
-        } catch (err) {
-          failed += 1;
-          setStatus((s) => ({ ...s, [book.id]: 'failed' }));
-          setFailures((list) => [...list, { title: book.title_ar, message: err.message }]);
-        } finally {
-          setProgress((p) => ({ ...p, done: p.done + 1 }));
-        }
+      summarize(await runUpgrade(queue));
+    } finally {
+      setUpgrading(false);
+      load();
+    }
+  };
+
+  /** Walk every page so the whole catalogue is covered, not just what is shown. */
+  const upgradeAllPages = async () => {
+    if (upgrading) return;
+    abortRef.current = false;
+    setUpgrading(true);
+    const totals = { done: 0, failed: 0, skipped: 0 };
+    try {
+      const first = await adminGetBooks({ page: 1, pageSize: ADMIN_LIST_PAGE_SIZE });
+      const count = first.total ?? first.length;
+      const pages = Math.max(1, Math.ceil(count / ADMIN_LIST_PAGE_SIZE));
+      let seen = 0;
+      for (let p = 1; p <= pages; p += 1) {
+        if (abortRef.current) break;
+        const rows = p === 1 ? first : await adminGetBooks({ page: p, pageSize: ADMIN_LIST_PAGE_SIZE });
+        const list = (rows || []).filter((b) => coverKeyOf(b.cover_image));
+        setProgress({ done: seen, total: count });
+        const result = await runUpgrade(list, { totalForProgress: count });
+        seen += result.processed;
+        totals.done += result.done;
+        totals.failed += result.failed;
+        totals.skipped += result.skipped;
+        setProgress({ done: seen, total: count });
       }
       show(
-        failed
-          ? `تمت ترقية ${done} صورة وتعذّرت ${failed}`
-          : done
-            ? `تمت ترقية ${done} غلافاً`
-            : 'لا توجد أغلفة بحاجة إلى ترقية'
+        abortRef.current
+          ? `أُوقف عند ${seen} من ${count}`
+          : `اكتمل: ${totals.done} مُرقّى` +
+              (totals.skipped ? ` · ${totals.skipped} صغيرة/متخطّاة` : '') +
+              (totals.failed ? ` · ${totals.failed} تعذّرت` : '')
       );
     } finally {
       setUpgrading(false);
       load();
     }
+  };
+
+  const stopRun = () => {
+    abortRef.current = true;
   };
 
   return (
@@ -164,10 +236,28 @@ export default function CoversAdmin() {
               {loading ? 'جارٍ التحميل…' : `${targets.length} من ${total} كتاباً بغلاف من مكتبة R2`}
             </p>
           </div>
-          <Button onClick={upgradeAll} disabled={upgrading || loading || targets.length === 0}>
-            <IconImage width={16} height={16} />
-            {upgrading ? `جارٍ الترقية… ${progress.done}/${progress.total}` : 'ترقية هذه الصفحة'}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              onClick={upgradeAllPages}
+              disabled={upgrading || loading || total === 0}
+              title="يمر على كل صفحات الكتب (كل الفهرس)"
+            >
+              <IconImage width={16} height={16} />
+              {upgrading ? `جارٍ الترقية… ${progress.done}/${progress.total}` : 'ترقية كل الأغلفة'}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={upgradePage}
+              disabled={upgrading || loading || !targets.length}
+            >
+              ترقية هذه الصفحة
+            </Button>
+            {upgrading && (
+              <Button variant="ghost" onClick={stopRun}>
+                إيقاف
+              </Button>
+            )}
+          </div>
         </div>
 
         {upgrading && (
@@ -226,6 +316,12 @@ export default function CoversAdmin() {
                   <td className="px-3 py-2 text-xs">
                     {!variant ? (
                       <span className="text-soft">—</span>
+                    ) : typeof state === 'string' && state.startsWith('small:') ? (
+                      <span className="text-soft">— صغيرة ({state.slice(6)}px)</span>
+                    ) : typeof state === 'string' && state.startsWith('skip:') ? (
+                      <span className="text-danger">
+                        {VARIANT_SKIP_MESSAGES[state.slice(5)] || VARIANT_SKIP_MESSAGES.unknown}
+                      </span>
                     ) : state === 'done' ? (
                       <span className="font-bold text-emerald-700">✓ مُرقّى</span>
                     ) : state === 'failed' ? (

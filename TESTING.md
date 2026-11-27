@@ -116,6 +116,8 @@ your TEST order row must be there, with its items in `order_items`.
       (uploads go to your R2 bucket — verify in Cloudflare Dashboard → R2 → `koutobi-ma`;
       a fresh cover writes 4 objects: the original plus `-400/-800/-1200.webp`)
 - [ ] Admin → ترقية الأغلفة → «ترقية كل الأغلفة» upgrades old covers; running it again is a no-op
+- [ ] Covers narrower than 400px show «صغيرة» with their pixel width — that is correct (nothing to shrink), not an error
+- [ ] «ترقية كل الأغلفة» walks the whole catalogue (progress reaches the total book count), not just the visible page
 - [ ] Settings page: change password works (log out, log back in with the new password)
 - [ ] Login → نسيت كلمة المرور؟ → email → click the email link → set a new password → log in
 - [ ] Log in with a non-admin account → dead-end screen now has a working تسجيل الخروج button

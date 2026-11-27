@@ -1,7 +1,7 @@
 import { GetObjectCommand } from '@aws-sdk/client-s3';
 import { requireAdmin } from './_lib/auth.mjs';
 import { r2Client } from './_lib/r2.mjs';
-import { R2_KEY_RE } from './_lib/media.mjs';
+import { R2_KEY_RE, sniffImage } from './_lib/media.mjs';
 
 /**
  * GET /api/cover-source?key=covers/<file>
@@ -44,11 +44,17 @@ export default async function handler(req) {
     const object = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
     if (!object.Body) return Response.json({ error: 'الصورة غير موجودة' }, { status: 404 });
 
-    return new Response(object.Body, {
-      headers: {
-        'content-type': object.ContentType || 'application/octet-stream',
-        'cache-control': 'private, max-age=300',
-      },
+    // Never hand the browser a non-image type: sniff the bytes when the object
+    // has no ContentType, otherwise the canvas path fails with a misleading
+    // "WebP unsupported" error.
+    const bytes = new Uint8Array(await object.Body.transformToByteArray());
+    const claimed = object.ContentType || '';
+    const sniffed = sniffImage(bytes);
+    const type = claimed.startsWith('image/') ? claimed : sniffed?.mime;
+    if (!type) return Response.json({ error: 'الملف ليس صورة صالحة' }, { status: 415 });
+
+    return new Response(bytes, {
+      headers: { 'content-type': type, 'cache-control': 'private, max-age=300' },
     });
   } catch (err) {
     if (err?.name === 'NoSuchKey' || err?.$metadata?.httpStatusCode === 404) {

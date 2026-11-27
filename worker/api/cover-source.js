@@ -1,6 +1,6 @@
 import { requireAdmin } from '../lib/auth.js';
 import { bucket } from '../lib/r2.js';
-import { R2_KEY_RE } from '../lib/media.js';
+import { R2_KEY_RE, sniffImage } from '../lib/media.js';
 
 /**
  * GET /api/cover-source?key=covers/<file>   (routed by worker/index.js)
@@ -33,11 +33,20 @@ export async function handleCoverSource(request, env) {
     const object = await bkt.get(key);
     if (!object) return Response.json({ error: 'الصورة غير موجودة' }, { status: 404 });
 
-    return new Response(object.body, {
-      headers: {
-        'content-type': object.httpMetadata?.contentType || 'application/octet-stream',
-        'cache-control': 'private, max-age=300',
-      },
+    // Some imported objects carry no contentType. Handing the browser
+    // `application/octet-stream` makes `blob.type` a non-image, which made the
+    // backfill fail with a misleading "WebP unsupported". Always answer with the
+    // real image type (sniffed from the bytes when R2 has none).
+    const bytes = new Uint8Array(await object.arrayBuffer());
+    const claimed = object.httpMetadata?.contentType || '';
+    const sniffed = sniffImage(bytes);
+    const type = claimed.startsWith('image/') ? claimed : sniffed?.mime;
+    if (!type) {
+      return Response.json({ error: 'الملف ليس صورة صالحة' }, { status: 415 });
+    }
+
+    return new Response(bytes, {
+      headers: { 'content-type': type, 'cache-control': 'private, max-age=300' },
     });
   } catch (err) {
     console.error('cover-source error:', err);
