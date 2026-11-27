@@ -10,23 +10,21 @@ import {
   TriangleAlert,
 } from 'lucide-react';
 import {
+  ADMIN_LIST_PAGE_SIZE,
   adminAdjustStock,
   adminBulkStockIn,
+  adminGetBook,
   adminGetBooks,
   adminGetStockMovements,
   getCategoriesForForm,
 } from '../../lib/admin';
-import {
-  buildCategoryTree,
-  categoryScopeNames,
-  flattenCategoryTree,
-  normalizeCategoryRows,
-} from '../../lib/catalog';
+import { buildCategoryTree, flattenCategoryTree, normalizeCategoryRows } from '../../lib/catalog';
 import { LOW_STOCK_AT } from '../../lib/constants';
 import { formatDate, isSoldOut } from '../../lib/format';
 import { useToast } from '../../components/Toast';
 import PageHeader from '../../components/admin/PageHeader';
 import StatusPill from '../../components/admin/StatusPill';
+import AdminPagination from '../../components/admin/AdminPagination';
 import BookCover from '../../components/BookCover';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -141,6 +139,8 @@ export default function StockAdmin() {
   const [searchParams] = useSearchParams();
   const focusBookId = searchParams.get('book');
   const [books, setBooks] = useState(null);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [categoryRows, setCategoryRows] = useState([]);
   const [latestMovements, setLatestMovements] = useState([]);
   const [error, setError] = useState('');
@@ -168,52 +168,36 @@ export default function StockAdmin() {
     setError('');
     try {
       const [bookRows, movementRows, categoryList] = await Promise.all([
-        adminGetBooks(),
+        adminGetBooks({ page, pageSize: ADMIN_LIST_PAGE_SIZE, q: query, category, stock: filter }),
         adminGetStockMovements({ limit: 100 }),
         getCategoriesForForm(),
       ]);
       setBooks(bookRows);
+      setTotal(bookRows.total ?? bookRows.length);
       setLatestMovements(movementRows);
       setCategoryRows(categoryList);
     } catch (err) {
       setError(err.message || 'تعذّر تحميل المخزون');
     }
-  }, []);
+  }, [page, query, category, filter]);
   useEffect(() => {
-    load();
+    const timer = setTimeout(load, 200);
+    return () => clearTimeout(timer);
   }, [load]);
+  useEffect(() => setPage(1), [query, category, filter]);
   useEffect(() => {
-    const focused = books?.find((book) => book.id === focusBookId);
-    if (focused) setQuery(focused.title_ar);
-  }, [books, focusBookId]);
+    if (!focusBookId) return;
+    adminGetBook(focusBookId)
+      .then((book) => book && setQuery(book.title_ar))
+      .catch(() => {});
+  }, [focusBookId]);
 
   const catRows = useMemo(() => normalizeCategoryRows(categoryRows), [categoryRows]);
   const catOptions = useMemo(() => flattenCategoryTree(buildCategoryTree(catRows)), [catRows]);
-  const catScope = useMemo(
-    () => new Map(catRows.map((row) => [row.name_ar, categoryScopeNames(catRows, row.name_ar)])),
-    [catRows]
-  );
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (books || []).filter((book) => {
-      if (
-        q &&
-        ![book.title_ar, book.author_ar, book.isbn, book.category, ...(book.categories || [])]
-          .filter(Boolean)
-          .some((v) => v.toLowerCase().includes(q))
-      )
-        return false;
-      if (category !== 'all') {
-        const scope = catScope.get(category) || [category];
-        const list = book.categories?.length ? book.categories : book.category ? [book.category] : [];
-        if (!list.some((name) => scope.includes(name))) return false;
-      }
-      if (filter === 'available' && isSoldOut(book)) return false;
-      if (filter === 'low' && (isSoldOut(book) || book.stock_qty > LOW_STOCK_AT)) return false;
-      if (filter === 'out' && !isSoldOut(book)) return false;
-      return true;
-    });
-  }, [books, query, category, filter, catScope]);
+
+  // Search, category and stock filters are applied in Supabase; this is one page.
+  const filtered = books || [];
+  const totalPages = Math.max(1, Math.ceil(total / ADMIN_LIST_PAGE_SIZE));
 
   const stats = useMemo(() => {
     const rows = books || [];
@@ -712,6 +696,7 @@ export default function StockAdmin() {
           </div>
         )}
       </div>
+      <AdminPagination page={page} totalPages={totalPages} onChange={setPage} label="صفحات المخزون" />
     </div>
   );
 }

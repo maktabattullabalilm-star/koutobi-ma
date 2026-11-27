@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../components/Toast';
-import { adminGetBooks, hasCoverVariants, uploadCoverVariants } from '../../lib/admin';
+import { ADMIN_LIST_PAGE_SIZE, adminGetBooks, hasCoverVariants, uploadCoverVariants } from '../../lib/admin';
 import { buildCoverVariants, coverVariantUrl, blobToBase64 } from '../../lib/images';
 import { R2_PREFIX } from '../../lib/constants';
 import PageHeader from '../../components/admin/PageHeader';
+import AdminPagination from '../../components/admin/AdminPagination';
 import { Button } from '@/components/ui/button';
 import { IconImage } from '../../components/icons';
 
@@ -44,6 +45,8 @@ export default function CoversAdmin() {
   const { show } = useToast();
   const token = session?.access_token;
   const [books, setBooks] = useState([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
   const [upgrading, setUpgrading] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
@@ -53,13 +56,15 @@ export default function CoversAdmin() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setBooks(await adminGetBooks());
+      const rows = await adminGetBooks({ page, pageSize: ADMIN_LIST_PAGE_SIZE });
+      setBooks(rows);
+      setTotal(rows.total ?? rows.length);
     } catch (err) {
       show(err.message || 'تعذّر تحميل الكتب', 'error');
     } finally {
       setLoading(false);
     }
-  }, [show]);
+  }, [show, page]);
 
   useEffect(() => {
     load();
@@ -156,12 +161,12 @@ export default function CoversAdmin() {
           <div>
             <h2 className="text-sm font-bold text-ink">الأغلفة المرشّحة</h2>
             <p className="mt-1 text-xs text-soft">
-              {loading ? 'جارٍ التحميل…' : `${targets.length} كتاباً بغلاف من مكتبة R2`}
+              {loading ? 'جارٍ التحميل…' : `${targets.length} من ${total} كتاباً بغلاف من مكتبة R2`}
             </p>
           </div>
           <Button onClick={upgradeAll} disabled={upgrading || loading || targets.length === 0}>
             <IconImage width={16} height={16} />
-            {upgrading ? `جارٍ الترقية… ${progress.done}/${progress.total}` : 'ترقية كل الأغلفة'}
+            {upgrading ? `جارٍ الترقية… ${progress.done}/${progress.total}` : 'ترقية هذه الصفحة'}
           </Button>
         </div>
 
@@ -235,6 +240,12 @@ export default function CoversAdmin() {
           </tbody>
         </table>
       </div>
+      <AdminPagination
+        page={page}
+        totalPages={Math.max(1, Math.ceil(total / ADMIN_LIST_PAGE_SIZE))}
+        onChange={setPage}
+        label="صفحات الأغلفة"
+      />
     </div>
   );
 }

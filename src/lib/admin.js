@@ -4,9 +4,11 @@
  * public surface so existing imports keep working unchanged.
  */
 export {
+  ADMIN_LIST_PAGE_SIZE,
   ADMIN_PAGE_SIZE,
   adminCreateBook,
   adminDeleteBook,
+  adminGetBook,
   adminGetBooks,
   adminUpdateBook,
 } from './admin/books';
@@ -49,4 +51,4 @@ export {
   adminUpdateAppSetting,
   getAppSetting,
 } from './admin/stock';
-export { adminGetOrders, adminStats, adminUpdateOrderStatus } from './admin/orders';
+export { adminGetOrderCounts, adminGetOrders, adminStats, adminUpdateOrderStatus } from './admin/orders';

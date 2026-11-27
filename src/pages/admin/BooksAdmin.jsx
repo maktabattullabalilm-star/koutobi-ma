@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
+  ADMIN_LIST_PAGE_SIZE,
   adminDeleteBookWithImages,
   adminGetBooks,
   adminUpdateBook,
@@ -27,6 +28,7 @@ import {
 import BookCover from '../../components/BookCover';
 import PageHeader from '../../components/admin/PageHeader';
 import StatusPill from '../../components/admin/StatusPill';
+import AdminPagination from '../../components/admin/AdminPagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -93,6 +95,7 @@ export default function BooksAdmin() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [stockFilter, setStockFilter] = useState('all');
   const [catFilter, setCatFilter] = useState('all');
+  const [page, setPage] = useState(1);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
@@ -100,26 +103,46 @@ export default function BooksAdmin() {
   const tableScrollRef = useRef(null);
   const [tableScroll, setTableScroll] = useState({ start: false, end: false });
 
-  const load = () => {
+  const load = useCallback(() => {
     setError('');
-    Promise.all([adminGetBooks(), getCategoriesForForm()])
+    Promise.all([
+      adminGetBooks({
+        page,
+        pageSize: ADMIN_LIST_PAGE_SIZE,
+        q: query,
+        status: statusFilter,
+        stock: stockFilter,
+        category: catFilter,
+      }),
+      getCategoriesForForm(),
+    ])
       .then(([nextBooks, nextCategories]) => {
         setBooks(nextBooks);
         setCategories(nextCategories);
       })
       .catch((e) => setError(e.message));
-  };
-  useEffect(load, []);
+  }, [page, query, statusFilter, stockFilter, catFilter]);
+
+  useEffect(() => {
+    const timer = setTimeout(load, 200);
+    return () => clearTimeout(timer);
+  }, [load]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [query, statusFilter, stockFilter, catFilter]);
 
   const catOptions = useMemo(
     () => flattenCategoryTree(buildCategoryTree(normalizeCategoryRows(categories))),
     [categories]
   );
+
+  // The server applies the filters and returns one page; the same predicates
+  // are kept here as a cheap safety net (and so mocked lists behave the same).
   const catScope = useMemo(() => {
     const rows = normalizeCategoryRows(categories);
     return new Map(rows.map((row) => [row.name_ar, categoryScopeNames(rows, row.name_ar)]));
   }, [categories]);
-
   const filtered = useMemo(() => {
     if (!books) return [];
     const q = query.trim().toLowerCase();
@@ -145,6 +168,8 @@ export default function BooksAdmin() {
       return true;
     });
   }, [books, query, statusFilter, stockFilter, catFilter, catScope]);
+  const total = books?.total ?? (books || []).length;
+  const totalPages = Math.max(1, Math.ceil(total / ADMIN_LIST_PAGE_SIZE));
 
   useEffect(() => {
     const el = tableScrollRef.current;
@@ -292,7 +317,7 @@ export default function BooksAdmin() {
     <div>
       <PageHeader
         title="الكتب 📚"
-        description={books ? `${books.length} كتاب في المكتبة` : 'جارٍ التحميل…'}
+        description={books ? `${total} كتاب في المكتبة` : 'جارٍ التحميل…'}
         crumbs={[{ label: 'لوحة التحكم', to: '/admin/dashboard' }, { label: 'الكتب' }]}
         actions={
           <Button asChild>
@@ -338,7 +363,11 @@ export default function BooksAdmin() {
 
       <div className="mt-1 flex items-center justify-between">
         <p className="text-xs text-soft">
-          {books ? (isFiltered ? `${filtered.length} من ${books.length}` : `${books.length} كتاب`) : '…'}
+          {books
+            ? query.trim() || statusFilter !== 'all' || stockFilter !== 'all' || catFilter !== 'all'
+              ? `${filtered.length} من ${total} كتاب`
+              : `${total} كتاب`
+            : '…'}
         </p>
         {isFiltered && (
           <Button variant="link" onClick={clearFilters} className="h-auto p-0 text-xs font-bold text-danger">
@@ -560,6 +589,8 @@ export default function BooksAdmin() {
           </EmptyContent>
         </Empty>
       )}
+
+      <AdminPagination page={page} totalPages={totalPages} onChange={setPage} label="صفحات الكتب" />
 
       {/* delete confirmation */}
       <AlertDialog open={!!pendingDelete} onOpenChange={(open) => !open && setPendingDelete(null)}>

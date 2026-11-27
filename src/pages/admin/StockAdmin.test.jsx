@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../../lib/admin', () => ({
+  ADMIN_LIST_PAGE_SIZE: 20,
+  adminGetBook: vi.fn(async () => null),
   adminAdjustStock: mocks.adjust,
   adminBulkStockIn: mocks.bulk,
   adminGetBooks: mocks.getBooks,

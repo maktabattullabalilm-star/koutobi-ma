@@ -3,27 +3,42 @@ import { Link } from 'react-router-dom';
 import { adminGetBooks, adminGetOrders, adminStats } from '../../lib/admin';
 import { supabase } from '../../lib/supabase';
 import { getVerifiedTotpFactor } from '../../lib/mfa';
-import { formatPrice, formatDate, isSoldOut } from '../../lib/format';
-import { LOW_STOCK_AT, ORDER_STATUS } from '../../lib/constants';
+import { formatPrice } from '../../lib/format';
+import { ShieldAlert } from 'lucide-react';
 import { IconBook, IconCart, IconInbox, IconCash } from '../../components/icons';
 import PageHeader from '../../components/admin/PageHeader';
 import StatusPill from '../../components/admin/StatusPill';
+import AttentionCard from '../../components/admin/AttentionCard';
+import RecentOrdersCard from '../../components/admin/RecentOrdersCard';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 
 export default function AdminDashboard() {
   const [stats, setStats] = useState(null);
   const [orders, setOrders] = useState([]);
-  const [lowStock, setLowStock] = useState([]);
+  const [ordersTotal, setOrdersTotal] = useState(0);
+  const [outOfStock, setOutOfStock] = useState([]);
+  const [runningLow, setRunningLow] = useState([]);
+  const [outTotal, setOutTotal] = useState(0);
+  const [lowTotal, setLowTotal] = useState(0);
   const [error, setError] = useState('');
   const [mfaOff, setMfaOff] = useState(false);
 
   useEffect(() => {
-    Promise.all([adminStats(), adminGetOrders(), adminGetBooks()])
-      .then(([s, list, books]) => {
+    Promise.all([
+      adminStats(),
+      adminGetOrders({ page: 1, pageSize: 3 }),
+      adminGetBooks({ page: 1, pageSize: 3, stock: 'out' }),
+      adminGetBooks({ page: 1, pageSize: 3, stock: 'low' }),
+    ])
+      .then(([s, list, out, low]) => {
         setStats(s);
-        setOrders(list.slice(0, 6));
-        setLowStock(books.filter((b) => (b.stock_qty ?? 0) <= LOW_STOCK_AT));
+        setOrders(list);
+        setOrdersTotal(list.total ?? list.length);
+        setOutOfStock(out);
+        setRunningLow(low);
+        setOutTotal(out.total ?? out.length);
+        setLowTotal(low.total ?? low.length);
       })
       .catch((e) => setError(e.message));
     getVerifiedTotpFactor(supabase)
@@ -64,10 +79,91 @@ export default function AdminDashboard() {
       ]
     : [];
 
-  const attentionCount = (stats?.pending || 0) + lowStock.length + (mfaOff ? 1 : 0);
   // Triage order: fully out of stock (red) → pending orders → low stock → security nudge.
-  const outOfStock = lowStock.filter((b) => isSoldOut(b));
-  const runningLow = lowStock.filter((b) => !isSoldOut(b));
+  const bookItem = (book, soldOut) => ({
+    id: book.id,
+    label: soldOut ? (
+      `«${book.title_ar}» — نفد المخزون`
+    ) : (
+      <>
+        «{book.title_ar}» — المخزون <bdi dir="ltr">{book.stock_qty ?? 0}</bdi>
+      </>
+    ),
+    to: `/admin/stock?book=${book.id}`,
+    tone: soldOut ? 'red' : 'amber',
+    pill: soldOut ? 'نفد ←' : 'قارب ←',
+  });
+
+  const attentionGroups = [
+    {
+      id: 'out',
+      title: 'نفد المخزون',
+      description: 'كتب نفدت كميتها — حدّث المخزون أو أوقفها من البيع.',
+      tone: 'red',
+      Icon: IconBook,
+      count: outTotal,
+      items: outOfStock.map((b) => bookItem(b, true)),
+      loadPage: (p) =>
+        adminGetBooks({ page: p, pageSize: 20, stock: 'out' }).then((rows) =>
+          rows.map((b) => bookItem(b, true))
+        ),
+    },
+    ...(stats?.pending > 0
+      ? [
+          {
+            id: 'orders',
+            title: 'طلبات قيد المعالجة',
+            description: 'طلبات بانتظار تأكيدك للعملاء.',
+            tone: 'amber',
+            Icon: IconInbox,
+            items: [
+              {
+                id: 'orders',
+                label: `لديك ${stats.pending} طلب قيد المعالجة — اتصل بالعملاء للتأكيد`,
+                to: '/admin/orders',
+                tone: 'amber',
+                pill: 'طلبات ←',
+              },
+            ],
+          },
+        ]
+      : []),
+    {
+      id: 'low',
+      title: 'قارب على النفاد',
+      description: 'كتب اقتربت كميتها من الحد الأدنى.',
+      tone: 'amber',
+      Icon: IconBook,
+      count: lowTotal,
+      items: runningLow.map((b) => bookItem(b, false)),
+      loadPage: (p) =>
+        adminGetBooks({ page: p, pageSize: 20, stock: 'low' }).then((rows) =>
+          rows.map((b) => bookItem(b, false))
+        ),
+    },
+    ...(mfaOff
+      ? [
+          {
+            id: 'security',
+            title: 'أمان الحساب',
+            description: 'خطوات بسيطة لحماية لوحة التحكم.',
+            tone: 'gray',
+            Icon: ShieldAlert,
+            items: [
+              {
+                id: 'security',
+                label: 'الحساب محمي بكلمة المرور فقط — فعّل التحقق بخطوتين من الإعدادات',
+                to: '/admin/settings',
+                tone: 'gray',
+                pill: 'أمان ←',
+              },
+            ],
+          },
+        ]
+      : []),
+  ].filter((group) => (group.count ?? group.items.length) > 0);
+
+  const attentionCount = outTotal + lowTotal + (stats?.pending || 0) + (mfaOff ? 1 : 0);
 
   return (
     <div>
@@ -108,97 +204,22 @@ export default function AdminDashboard() {
             <StatusPill tone="green">كل شيء تمام ✓</StatusPill>
           )}
         </div>
-        <ul className="mt-3 space-y-2 text-sm">
-          {outOfStock.map((b) => (
-            <li key={b.id}>
-              <Link
-                to={`/admin/stock?book=${b.id}`}
-                className="flex items-center justify-between gap-3 rounded-md bg-rose-50/60 px-3 py-2.5 text-ink ring-1 ring-inset ring-rose-200/60 hover:bg-rose-50"
-              >
-                <span className="min-w-0 truncate">«{b.title_ar}» — نفد المخزون</span>
-                <StatusPill tone="red">نفد ←</StatusPill>
-              </Link>
-            </li>
-          ))}
-          {stats && stats.pending > 0 && (
-            <li>
-              <Link
-                to="/admin/orders"
-                className="flex items-center justify-between gap-3 rounded-md bg-amber-50 px-3 py-2.5 text-amber-800 ring-1 ring-inset ring-amber-200 hover:bg-amber-100"
-              >
-                <span>لديك {stats.pending} طلب قيد المعالجة — اتصل بالعملاء للتأكيد</span>
-                <StatusPill tone="amber">طلبات ←</StatusPill>
-              </Link>
-            </li>
-          )}
-          {runningLow.map((b) => (
-            <li key={b.id}>
-              <Link
-                to={`/admin/stock?book=${b.id}`}
-                className="flex items-center justify-between gap-3 rounded-md bg-amber-50/50 px-3 py-2.5 text-ink ring-1 ring-inset ring-amber-200/60 hover:bg-amber-50"
-              >
-                <span className="min-w-0 truncate">
-                  «{b.title_ar}» — المخزون <bdi dir="ltr">{b.stock_qty ?? 0}</bdi>
-                </span>
-                <StatusPill tone="amber">قارب ←</StatusPill>
-              </Link>
-            </li>
-          ))}
-          {mfaOff && (
-            <li>
-              <Link
-                to="/admin/settings"
-                className="flex items-center justify-between gap-3 rounded-md bg-gray-50 px-3 py-2.5 text-ink ring-1 ring-inset ring-line hover:bg-gray-100"
-              >
-                <span>الحساب محمي بكلمة المرور فقط — فعّل التحقق بخطوتين من الإعدادات</span>
-                <StatusPill tone="gray">أمان ←</StatusPill>
-              </Link>
-            </li>
-          )}
-          {attentionCount === 0 && (
-            <li className="rounded-md bg-gray-50 px-3 py-2.5 text-xs text-soft">
-              لا طلبات معلقة، ولا نقص مخزون، والحماية مفعّلة.
-            </li>
-          )}
-        </ul>
+        {attentionGroups.length === 0 ? (
+          <p className="mt-3 rounded-md bg-gray-50 px-3 py-2.5 text-xs text-soft">
+            لا طلبات معلقة، ولا نقص مخزون، والحماية مفعّلة.
+          </p>
+        ) : (
+          <div className="mt-4 grid gap-4 sm:grid-cols-2">
+            {attentionGroups.map((group) => (
+              <AttentionCard key={group.id} {...group} />
+            ))}
+          </div>
+        )}
       </Card>
 
       <section className="mt-6 grid gap-6 lg:grid-cols-3">
         {/* recent orders */}
-        <Card className="border-line/60 p-5 lg:col-span-2">
-          <div className="flex items-center justify-between">
-            <h2 className="admin-section-title">أحدث الطلبات</h2>
-            <Button variant="link" asChild className="h-auto p-0 text-sm font-semibold text-brand">
-              <Link to="/admin/orders">عرض الكل ←</Link>
-            </Button>
-          </div>
-          {orders.length === 0 ? (
-            <p className="mt-4 rounded-md bg-gray-50 px-4 py-8 text-center text-sm text-soft">
-              لا توجد طلبات بعد — شارك عنوان متجرك مع عملائك.
-            </p>
-          ) : (
-            <ul className="mt-4 divide-y divide-line/70">
-              {orders.map((o) => (
-                <li key={o.id} className="flex flex-wrap items-center gap-3 py-3">
-                  <span className="h-2.5 w-2.5 rounded-full bg-brand" />
-                  <div className="min-w-0 flex-1">
-                    <div dir="auto" className="truncate text-sm font-semibold text-ink">
-                      {o.customer_name}
-                    </div>
-                    <div className="text-xs tabular-nums text-soft" dir="ltr">
-                      {o.phone}
-                    </div>
-                  </div>
-                  <span className="text-xs text-soft">{formatDate(o.created_at)}</span>
-                  <span className="text-sm font-bold tabular-nums text-brand">{formatPrice(o.total)}</span>
-                  <StatusPill tone={ORDER_STATUS[o.status]?.tone || 'gray'}>
-                    {ORDER_STATUS[o.status]?.label || o.status}
-                  </StatusPill>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
+        <RecentOrdersCard orders={orders} total={ordersTotal} />
 
         {/* quick actions */}
         <Card className="border-line/60 p-5">

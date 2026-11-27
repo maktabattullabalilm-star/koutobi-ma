@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 
 if (!Element.prototype.scrollIntoView) Element.prototype.scrollIntoView = vi.fn();
 
 vi.mock('../../lib/admin', () => ({
+  ADMIN_LIST_PAGE_SIZE: 20,
   adminStats: vi.fn(async () => ({ books: 2, orders: 1, pending: 1, revenue: 100 })),
+  adminGetBook: vi.fn(async () => null),
+  adminGetOrderCounts: vi.fn(async () => ({ all: 1, new: 1, contacted: 0, delivered: 0, cancelled: 0 })),
   adminGetOrders: vi.fn(async () => [
     {
       id: 'o1',
@@ -16,34 +19,56 @@ vi.mock('../../lib/admin', () => ({
       order_items: [],
     },
   ]),
-  adminGetBooks: vi.fn(async () => [
-    {
-      id: 'b1',
-      title_ar: 'كتاب متوفر',
-      author_ar: 'مؤلف',
-      category: 'الفقه وأصوله',
-      price: 60,
-      old_price: null,
-      stock_qty: 3,
-      is_active: true,
-      is_featured: false,
-      is_out_of_stock: false,
-      cover_image: '',
-    },
-    {
-      id: 'b2',
-      title_ar: 'كتاب نافد',
-      author_ar: '',
-      category: 'الفقه وأصوله',
-      price: 15,
-      old_price: 20,
-      stock_qty: 0,
-      is_active: false,
-      is_featured: true,
-      is_out_of_stock: true,
-      cover_image: '',
-    },
-  ]),
+  adminGetBooks: vi.fn(async (opts = {}) => {
+    if (mockState.outBooks) {
+      let rows = opts.stock && opts.stock !== 'out' ? [] : mockState.outBooks;
+      if (opts.page) {
+        const total = rows.length;
+        const size = opts.pageSize || 20;
+        rows = rows.slice((opts.page - 1) * size, opts.page * size);
+        Object.defineProperty(rows, 'total', { value: total, enumerable: false });
+      }
+      return rows;
+    }
+    let rows = [
+      {
+        id: 'b1',
+        title_ar: 'كتاب متوفر',
+        author_ar: 'مؤلف',
+        category: 'الفقه وأصوله',
+        price: 60,
+        old_price: null,
+        stock_qty: 3,
+        is_active: true,
+        is_featured: false,
+        is_out_of_stock: false,
+        cover_image: '',
+      },
+      {
+        id: 'b2',
+        title_ar: 'كتاب نافد',
+        author_ar: '',
+        category: 'الفقه وأصوله',
+        price: 15,
+        old_price: 20,
+        stock_qty: 0,
+        is_active: false,
+        is_featured: true,
+        is_out_of_stock: true,
+        cover_image: '',
+      },
+    ];
+    if (opts.stock === 'out') rows = rows.filter((b) => b.stock_qty <= 0 || b.is_out_of_stock);
+    if (opts.stock === 'low') rows = rows.filter((b) => b.stock_qty > 0 && b.stock_qty <= 5);
+    if (opts.stock === 'in') rows = rows.filter((b) => b.stock_qty > 5);
+    if (opts.page) {
+      const total = rows.length;
+      const size = opts.pageSize || 20;
+      rows = rows.slice((opts.page - 1) * size, opts.page * size);
+      Object.defineProperty(rows, 'total', { value: total, enumerable: false });
+    }
+    return rows;
+  }),
   adminCreateBook: vi.fn(),
   adminCreateBookImage: vi.fn(),
   adminDeleteBookImage: vi.fn(),
@@ -99,9 +124,10 @@ vi.mock('../../context/AuthContext', () => ({
   })),
 }));
 
-const { mockNavigate, mockShow } = vi.hoisted(() => ({
+const { mockNavigate, mockShow, mockState } = vi.hoisted(() => ({
   mockNavigate: vi.fn(),
   mockShow: vi.fn(),
+  mockState: { outBooks: null },
 }));
 
 vi.mock('react-router-dom', async (importOriginal) => {
@@ -129,7 +155,10 @@ const { default: Settings } = await import('./Settings');
 const { default: AdminLogin } = await import('./AdminLogin');
 const { default: BookForm } = await import('./BookForm');
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  mockState.outBooks = null;
+});
 
 describe('PageHeader', () => {
   it('renders Amiri title, crumbs and actions', () => {
@@ -153,8 +182,10 @@ describe('Dashboard (reorganized)', () => {
     render(<Dashboard />);
     // stats
     expect(await screen.findByText('إجمالي الكتب')).toBeTruthy();
-    // attention zone: pending order + low-stock book + 2FA nudge
+    // attention zone: grouped cards keep the pending order, low-stock book and 2FA nudge
     expect(await screen.findByText('يحتاج انتباهك')).toBeTruthy();
+    expect((await screen.findAllByText('طلبات قيد المعالجة')).length).toBeGreaterThan(1);
+    expect(await screen.findByText('قارب على النفاد')).toBeTruthy();
     expect(await screen.findByText(/لديك 1 طلب قيد المعالجة/)).toBeTruthy();
     expect(await screen.findByText(/كتاب متوفر/)).toBeTruthy();
     // quick actions (settings lives on its own page now)
@@ -164,6 +195,23 @@ describe('Dashboard (reorganized)', () => {
     expect((await screen.findAllByText(/التحقق بخطوتين/)).length).toBeGreaterThanOrEqual(1);
     // recent orders
     expect(await screen.findByText('زبون اختبار')).toBeTruthy();
+  });
+
+  it('shows three items per group and the rest in a dialog', async () => {
+    mockState.outBooks = Array.from({ length: 5 }, (_, i) => ({
+      id: `out-${i}`,
+      title_ar: `كتاب نافد ${i + 1}`,
+      stock_qty: 0,
+      is_active: true,
+      is_out_of_stock: true,
+    }));
+    render(<Dashboard />);
+    expect(await screen.findByText('نفد المخزون')).toBeTruthy();
+    expect(screen.getAllByText(/كتاب نافد/)).toHaveLength(3);
+
+    fireEvent.click(screen.getByRole('button', { name: /عرض الكل \(5\)/ }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getAllByText(/كتاب نافد/)).toHaveLength(5);
   });
 });
 

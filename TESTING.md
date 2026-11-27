@@ -105,6 +105,9 @@ your TEST order row must be there, with its items in `order_items`.
 ## Admin checklist (`/admin`)
 
 - [ ] Login with your admin account lands in the dashboard (stats visible)
+- [ ] Dashboard → «يحتاج انتباهك» shows grouped cards, at most three items each, and «عرض الكل» opens a paginated dialog with the rest
+- [ ] «أحدث الطلبات» shows three rows and «عرض الكل» opens a paginated dialog
+- [ ] Books / Orders / Stock / Covers admin lists show pagination and fetch only one page from Supabase (Network tab)
 - [ ] Orders board shows the TEST order → change its status → confirm it sticks after reload
 - [ ] Edit a book → «تصنيفات إضافية» → tick a second category → save → the book appears under both categories in the storefront, with the primary on its card
 - [ ] In that same form set عدد الصفحات to a large value (e.g. 500000) → save → reload → it persists

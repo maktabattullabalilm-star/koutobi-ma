@@ -1,5 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
-import { adminGetOrders, adminUpdateOrderStatus } from '../../lib/admin';
+import { useEffect, useState } from 'react';
+import {
+  ADMIN_LIST_PAGE_SIZE,
+  adminGetOrderCounts,
+  adminGetOrders,
+  adminUpdateOrderStatus,
+} from '../../lib/admin';
 import { formatPrice, formatDate } from '../../lib/format';
 import { ORDER_STATUS } from '../../lib/constants';
 import { orderWhatsApp } from '../../lib/whatsapp';
@@ -9,6 +14,7 @@ import { useToast } from '../../components/Toast';
 import { IconWhatsApp } from '../../components/icons';
 import PageHeader from '../../components/admin/PageHeader';
 import StatusPill from '../../components/admin/StatusPill';
+import AdminPagination from '../../components/admin/AdminPagination';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -42,28 +48,30 @@ function PhoneReveal({ phone }) {
 export default function OrdersAdmin() {
   const [orders, setOrders] = useState(null);
   const [filter, setFilter] = useState('all');
+  const [page, setPage] = useState(1);
+  const [counts, setCounts] = useState({ all: 0, new: 0, contacted: 0, delivered: 0, cancelled: 0 });
   const [error, setError] = useState('');
   const { show } = useToast();
   const { whatsapp } = useSiteContact();
 
   const load = () => {
     setError('');
-    adminGetOrders()
-      .then(setOrders)
+    Promise.all([
+      adminGetOrders({ page, pageSize: ADMIN_LIST_PAGE_SIZE, status: filter }),
+      adminGetOrderCounts(),
+    ])
+      .then(([rows, nextCounts]) => {
+        setOrders(rows);
+        setCounts(nextCounts);
+      })
       .catch((e) => setError(e.message));
   };
-  useEffect(load, []);
+  useEffect(load, [page, filter]);
+  useEffect(() => setPage(1), [filter]);
 
-  const filtered = useMemo(() => {
-    if (!orders) return [];
-    return filter === 'all' ? orders : orders.filter((o) => o.status === filter);
-  }, [orders, filter]);
-
-  const counts = useMemo(() => {
-    const c = { all: orders?.length || 0, new: 0, contacted: 0, delivered: 0, cancelled: 0 };
-    (orders || []).forEach((o) => (c[o.status] = (c[o.status] || 0) + 1));
-    return c;
-  }, [orders]);
+  // The server applies the status filter and returns one page.
+  const filtered = orders || [];
+  const totalPages = Math.max(1, Math.ceil((orders?.total ?? filtered.length) / ADMIN_LIST_PAGE_SIZE));
 
   const setStatus = async (id, status) => {
     try {
@@ -243,6 +251,7 @@ export default function OrdersAdmin() {
           ))
         )}
       </div>
+      <AdminPagination page={page} totalPages={totalPages} onChange={setPage} label="صفحات الطلبات" />
     </div>
   );
 }

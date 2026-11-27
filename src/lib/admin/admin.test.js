@@ -15,6 +15,7 @@ function builder(table) {
     _eq: [],
     select(...a) {
       state.calls.push([table, 'select', a]);
+      if (a[1]?.count) b._count = true;
       return b;
     },
     eq(k, v) {
@@ -58,7 +59,11 @@ function builder(table) {
     },
     then(resolve) {
       if (state.tableError) return Promise.resolve({ data: null, error: state.tableError }).then(resolve);
-      return Promise.resolve({ data: state.tableData, error: null }).then(resolve);
+      return Promise.resolve({
+        data: state.tableData,
+        error: null,
+        ...(b._count ? { count: state.tableData.length } : {}),
+      }).then(resolve);
     },
   };
   return b;

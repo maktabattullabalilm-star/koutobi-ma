@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest';
 import * as admin from './admin';
 
 const EXPECTED = [
+  'ADMIN_LIST_PAGE_SIZE',
   'ADMIN_PAGE_SIZE',
   'adminCreateBook',
   'adminDeleteBook',
+  'adminGetBook',
   'adminGetBooks',
   'adminUpdateBook',
   'deleteR2Object',
@@ -39,6 +41,7 @@ const EXPECTED = [
   'adminGetStockMovements',
   'adminUpdateAppSetting',
   'getAppSetting',
+  'adminGetOrderCounts',
   'adminGetOrders',
   'adminStats',
   'adminUpdateOrderStatus',
