@@ -48,19 +48,15 @@ export default defineConfig({
     chunkSizeWarningLimit: 300,
     rollupOptions: {
       output: {
+        // Only vendor packages are grouped here. An explicit `admin` group
+        // backfired: Rollup hoisted shared helpers into it, so the entry
+        // imported that chunk and every customer downloaded ~70 kB gzip of
+        // admin code on first paint. Route-level lazy() in App.jsx already
+        // splits the admin pages — see scripts/perf-budget.mjs.
         manualChunks: {
           'vendor-react': ['react', 'react-dom', 'react-router-dom'],
           'vendor-supabase': ['@supabase/supabase-js'],
           'vendor-radix': ['radix-ui'],
-          admin: [
-            './src/pages/admin/Dashboard.jsx',
-            './src/pages/admin/BooksAdmin.jsx',
-            './src/pages/admin/BookForm.jsx',
-            './src/pages/admin/OrdersAdmin.jsx',
-            './src/pages/admin/CatalogData.jsx',
-            './src/pages/admin/Settings.jsx',
-            './src/pages/admin/StockAdmin.jsx',
-          ],
         },
       },
     },

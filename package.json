@@ -10,6 +10,7 @@
     "dev": "vite",
     "dev:api": "netlify dev",
     "build": "vite build",
+    "perf:budget": "node scripts/perf-budget.mjs",
     "cf:deploy": "npm run verify && npm run build && wrangler deploy",
     "preview": "vite preview",
     "test": "NODE_ENV=test vitest run",

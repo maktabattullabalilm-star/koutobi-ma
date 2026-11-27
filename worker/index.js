@@ -26,6 +26,17 @@ const API_ROUTES = {
 
 const CACHE = { 'cache-control': 'public, max-age=60' };
 
+/** Warm the Supabase origin while the browser is still downloading the SPA. */
+function preconnectTargets(env) {
+  const raw = String(env.SUPABASE_URL || '');
+  if (!/^https:\/\//.test(raw)) return [];
+  try {
+    return [{ href: new URL(raw).origin, crossorigin: true }];
+  } catch {
+    return [];
+  }
+}
+
 function generated(body, contentType) {
   return new Response(body, { headers: { 'content-type': contentType, ...CACHE } });
 }
@@ -83,16 +94,30 @@ export default {
     if (loaded.status === 'error') return errorResponse(503);
     if (loaded.status === 'missing') return asset;
 
-    const item = await resolveItem(env, pathname);
+    // A confirmed missing book/pack/page gets a real 404 status while the SPA
+    // still renders its own not-found UI. A failed DB read is NOT a 404.
+    let item = null;
+    let itemMissing = false;
+    if (/^\/(book|pack|pages)\/[^/]+\/?$/.test(pathname)) {
+      try {
+        item = await resolveItem(env, pathname);
+        itemMissing = !item;
+      } catch {
+        // leave itemMissing false — never report a false 404 during an outage
+      }
+    }
 
-    return rewriteHtml(asset.clone(), {
+    const html = rewriteHtml(asset.clone(), {
       identity: loaded.identity,
       siteUrl: loaded.siteUrl,
+      preconnect: preconnectTargets(env),
       path: pathname,
       title: item?.title,
       description: item?.description,
       image: item?.image,
       type: item?.type || 'website',
     });
+    if (itemMissing) return new Response(html.body, { status: 404, headers: html.headers });
+    return html;
   },
 };

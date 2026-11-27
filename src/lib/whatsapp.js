@@ -42,6 +42,23 @@ export function generalInquiryLink(kind = 'question', numberOverride) {
   return whatsappLink(msg, numberOverride);
 }
 
+/** Product-aware enquiry: carries the exact title/author/ISBN the buyer saw. */
+export function bookInquiryMessage(book) {
+  const title = String(book?.title_ar || 'كتاب').trim();
+  const details = [
+    `السلام عليكم، أريد الاستفسار عن ${title}`,
+    book?.author_ar && `للكاتب ${book.author_ar}`,
+    book?.isbn && `ISBN ${book.isbn}`,
+  ]
+    .filter(Boolean)
+    .join(' — ');
+  return `${details}${fromStore()} 📚`;
+}
+
+export function bookInquiryLink(book, numberOverride) {
+  return whatsappLink(bookInquiryMessage(book), numberOverride);
+}
+
 export function checkoutOrderLink(
   { items = [], total = 0, name = '', phone = '', address = '' },
   numberOverride

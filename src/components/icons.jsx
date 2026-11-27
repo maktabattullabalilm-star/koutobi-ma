@@ -71,7 +71,14 @@ export const IconArrowUp = adapt(ArrowUp, 16);
 export const IconArrowDown = adapt(ArrowDown, 16);
 
 export const IconStar = ({ filled, width, height, ...p }) => (
-  <Star size={16} width={width} height={height ?? width} fill={filled ? 'currentColor' : 'none'} {...p} />
+  <Star
+    size={16}
+    width={width}
+    height={height ?? width}
+    fill={filled ? 'currentColor' : 'none'}
+    aria-hidden="true"
+    {...p}
+  />
 );
 
 export const IconCheck = adapt(Check, 20);

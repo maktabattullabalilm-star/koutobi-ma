@@ -72,6 +72,7 @@ vi.mock('./supabase', () => ({
 const {
   createOrder,
   getBook,
+  getBundle,
   getBookSearchIndex,
   getBooks,
   getCategories,
@@ -162,7 +163,24 @@ describe('getBooks (live)', () => {
   });
 });
 
+describe('getBundle (live)', () => {
+  it('queries only the requested offer', async () => {
+    state.tables.bundle_offers = [
+      { id: 'o1', name_ar: 'عرض الكتابين', bundle_price: '50', is_active: true, bundle_offer_books: [] },
+    ];
+    const bundle = await getBundle('o1');
+    expect(bundle.title_ar).toBe('عرض الكتابين');
+    expect(callsFor('bundle_offers', 'eq')).toContainEqual(['id', 'o1']);
+  });
+});
+
 describe('getBook (live)', () => {
+  it('reads only the gallery columns it uses', async () => {
+    state.tables.books = [ROWS[0]];
+    await getBook('1');
+    expect(callsFor('book_images', 'select')[0][0]).toBe('book_id, url, position');
+  });
+
   it('returns the normalized row', async () => {
     state.tables.books = [ROWS[0]];
     const b = await getBook('1');
@@ -177,6 +195,13 @@ describe('getBook (live)', () => {
 });
 
 describe('getCategories (live)', () => {
+  it('coalesces the concurrent Header/Footer/page reads into one query', async () => {
+    const [a, b] = await Promise.all([getCategories(), getCategories()]);
+    expect(a).toBe(b);
+    expect(callsFor('categories', 'select')).toHaveLength(1);
+    expect(callsFor('books', 'select')).toHaveLength(1);
+  });
+
   it('returns a depth-first list with direct and subtree counts', async () => {
     const cats = await getCategories();
     expect(cats.map((c) => [c.name, c.depth, c.count, c.totalCount])).toEqual([

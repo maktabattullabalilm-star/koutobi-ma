@@ -196,8 +196,19 @@ export default function CoversAdmin() {
         const rows = p === 1 ? first : await adminGetBooks({ page: p, pageSize: ADMIN_LIST_PAGE_SIZE });
         const list = (rows || []).filter((b) => coverKeyOf(b.cover_image));
         setProgress({ done: seen, total: count });
-        const result = await runUpgrade(list, { totalForProgress: count });
-        seen += result.processed;
+        // Probe first: covers upgraded in an earlier run must not be fetched,
+        // re-encoded and re-uploaded again.
+        const flags = await Promise.all(
+          list.map((b) => hasCoverVariants(coverKeyOf(b.cover_image), token).catch(() => false))
+        );
+        const pending = list.filter((_, i) => !flags[i]);
+        flags.forEach((flag, i) => {
+          if (flag) setStatus((s) => ({ ...s, [list[i].id]: 'done' }));
+        });
+        const result = pending.length
+          ? await runUpgrade(pending, { totalForProgress: count })
+          : { processed: 0, done: 0, failed: 0, skipped: 0 };
+        seen += list.length;
         totals.done += result.done;
         totals.failed += result.failed;
         totals.skipped += result.skipped;

@@ -4,15 +4,19 @@ import Header from './Header';
 import Footer from './Footer';
 import WhatsAppFloat from './WhatsAppFloat';
 import CookieConsent from './CookieConsent';
-import { StoreBootScreen, StoreDataError, StoreNotConfigured } from './StoreDataError';
+import { StoreDataError, StoreNotConfigured } from './StoreDataError';
 import { useStoreIdentity } from '../hooks/useStoreIdentity';
 
 export default function StoreLayout() {
   const { status, identity, reload, configured } = useStoreIdentity();
 
-  if (status === 'loading') return <StoreBootScreen />;
   if (status === 'error') return <StoreDataError onReload={reload} />;
-  if (!configured) return <StoreNotConfigured />;
+  // Render the shell (and request the route chunk) while identity is still
+  // loading — the neutral palette needs no DB data. Only block when the store
+  // is confirmed unconfigured. This removes a whole round-trip from first
+  // paint: previously the route JS wasn't even requested until identity came
+  // back, and the LCP cover came after that page's own queries.
+  if (status === 'ready' && !configured) return <StoreNotConfigured />;
 
   // CSS declares the neutral palette; only DB-provided colours override it.
   const theme = {};

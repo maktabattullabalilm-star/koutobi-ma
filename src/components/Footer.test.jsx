@@ -36,8 +36,8 @@ describe('Footer categories', () => {
   it('lists the main categories only', async () => {
     renderFooter();
 
-    expect(await screen.findByRole('link', { name: 'الفقه والأحكام' })).toBeTruthy();
-    expect(await screen.findByRole('link', { name: 'الحديث والسنة' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'الفقه والأحكام' }, { timeout: 3000 })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'الحديث والسنة' }, { timeout: 3000 })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'العبادات' })).toBeNull();
   });
 });

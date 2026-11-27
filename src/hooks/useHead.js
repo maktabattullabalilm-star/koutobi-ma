@@ -46,7 +46,7 @@ function upsertJsonLd(id, data) {
   return el;
 }
 
-export function useHead({ title, description, image, path, type = 'website' } = {}) {
+export function useHead({ title, description, image, path, type = 'website', noindex = false } = {}) {
   const identity = useOptionalStoreIdentity()?.identity;
 
   useEffect(() => {
@@ -67,6 +67,7 @@ export function useHead({ title, description, image, path, type = 'website' } = 
     created.push(upsertMeta('property', 'og:locale', 'ar_MA'));
     created.push(upsertMeta('name', 'twitter:card', ogImage ? 'summary_large_image' : 'summary'));
     created.push(upsertMeta('name', 'theme-color', identity.primary_color));
+    created.push(upsertMeta('name', 'robots', noindex ? 'noindex' : 'index, follow'));
 
     const origin = window.location.origin;
     const url = origin + (path || window.location.pathname);
@@ -119,5 +120,5 @@ export function useHead({ title, description, image, path, type = 'website' } = 
       if (hadCanonical && prevCanonical) canonical.setAttribute('href', prevCanonical);
       else if (!hadCanonical) canonical.remove();
     };
-  }, [identity, title, description, image, path, type]);
+  }, [identity, title, description, image, path, type, noindex]);
 }

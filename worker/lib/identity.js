@@ -10,7 +10,9 @@ import { IDENTITY_SHAPE } from '../../src/lib/identity.js';
  */
 
 const CACHE_TTL_SECONDS = 60;
+const ITEM_CACHE_TTL_SECONDS = 300;
 const CACHE_PATH = '/__store_identity_cache';
+const ITEM_CACHE_PATH = '/__item_meta_cache';
 
 function restHeaders(anonKey) {
   return { apikey: anonKey, Authorization: `Bearer ${anonKey}` };
@@ -27,7 +29,10 @@ async function cachedJson(cache, key, ttl, loader) {
     }
   }
   const value = await loader();
-  if (value) {
+  // Never pin a failure: one transient Supabase error must not make every
+  // visitor see a 503 for the whole TTL. `missing` (unconfigured store) is
+  // cached too, so an admin finishing setup is visible within a minute.
+  if (value && value.status !== 'error') {
     await cache.put(
       key,
       new Response(JSON.stringify(value), {
@@ -119,14 +124,31 @@ export async function loadSitemapPaths(env) {
   return paths;
 }
 
-/** One book/pack/page row for per-URL social previews. */
+/** One book/pack/page row for per-URL social previews (edge-cached). */
 export async function loadItemMeta(env, kind, id) {
+  const cache = typeof caches !== 'undefined' ? caches.default : null;
+  const base = siteUrl(env, { origin: 'https://edge.local' });
+  const cacheKey = new Request(`${base}${ITEM_CACHE_PATH}/${kind}/${encodeURIComponent(id)}`, {
+    method: 'GET',
+  });
+  const read = () => readItemMeta(env, kind, id);
+  if (!cache) return read();
+  return cachedJson(cache, cacheKey, ITEM_CACHE_TTL_SECONDS, read);
+}
+
+/** A failed read must not be mistaken for a missing item (false 404). */
+function rowsOrThrow(rows) {
+  if (rows === null) throw new Error('metadata read failed');
+  return rows;
+}
+
+async function readItemMeta(env, kind, id) {
   if (kind === 'book') {
     const rows = await restSelect(
       env,
       `books?select=title_ar,author_ar,cover_image,is_active&id=eq.${encodeURIComponent(id)}`
     );
-    const row = rows?.[0];
+    const row = rowsOrThrow(rows)[0];
     if (!row || row.is_active === false) return null;
     return {
       title: row.title_ar,
@@ -140,7 +162,7 @@ export async function loadItemMeta(env, kind, id) {
       env,
       `bundle_offers?select=name_ar,cover_image,is_active&id=eq.${encodeURIComponent(id)}`
     );
-    const row = rows?.[0];
+    const row = rowsOrThrow(rows)[0];
     if (!row || row.is_active === false) return null;
     return { title: row.name_ar, description: row.name_ar, image: row.cover_image, type: 'product' };
   }
@@ -149,7 +171,7 @@ export async function loadItemMeta(env, kind, id) {
       env,
       `store_pages?select=title,meta_description&slug=eq.${encodeURIComponent(id)}&is_visible=eq.true`
     );
-    const row = rows?.[0];
+    const row = rowsOrThrow(rows)[0];
     if (!row) return null;
     return { title: row.title, description: row.meta_description || row.title, image: '', type: 'article' };
   }

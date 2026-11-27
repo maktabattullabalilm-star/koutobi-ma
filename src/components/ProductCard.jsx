@@ -1,15 +1,22 @@
+import { memo } from 'react';
 import { Link } from 'react-router-dom';
 import { formatPrice, isSoldOut } from '../lib/format';
 import { useCart } from '../context/CartContext';
 import { useToast } from './Toast';
-import { IconCart } from './icons';
+import { useSiteContact } from '../hooks/useSiteContact';
+import { bookInquiryLink } from '../lib/whatsapp';
+import { IconCart, IconWhatsApp } from './icons';
 import BookCover from './BookCover';
 import PackCover from './PackCover';
 import { Button } from '@/components/ui/button';
 
-export default function ProductCard({ book }) {
+function ProductCard({ book }) {
   const { add } = useCart();
   const { show } = useToast();
+  const { whatsapp: waNumber } = useSiteContact();
+  // Product-specific WhatsApp message: the buyer can ask about this exact
+  // title without copying it, and sold-out books get a recovery path.
+  const inquiryHref = waNumber ? bookInquiryLink(book, waNumber) : null;
   const discounted = book.old_price != null && book.old_price > book.price;
   const discountPct = discounted ? Math.round(((book.old_price - book.price) / book.old_price) * 100) : 0;
   const soldOut = isSoldOut(book);
@@ -76,19 +83,46 @@ export default function ProductCard({ book }) {
           )}
         </div>
 
-        <Button
-          onClick={() => {
-            if (soldOut) return;
-            add(book);
-            show('تمت الإضافة إلى السلة ✓');
-          }}
-          disabled={soldOut}
-          className="mt-1 w-full"
-        >
-          <IconCart width={16} height={16} />
-          {soldOut ? 'غير متوفر' : 'أضف للسلة'}
-        </Button>
+        <div className="mt-1 flex items-center gap-2">
+          {soldOut && inquiryHref ? (
+            <Button asChild className="flex-1">
+              <a href={inquiryHref} target="_blank" rel="noopener noreferrer">
+                <IconWhatsApp width={16} height={16} />
+                اسأل عن توفره
+              </a>
+            </Button>
+          ) : (
+            <Button
+              onClick={() => {
+                if (soldOut) return;
+                add(book);
+                show('تمت الإضافة إلى السلة ✓');
+              }}
+              disabled={soldOut}
+              aria-label={`أضف ${book.title_ar} إلى السلة`}
+              className="flex-1"
+            >
+              <IconCart width={16} height={16} />
+              {soldOut ? 'غير متوفر' : 'أضف للسلة'}
+            </Button>
+          )}
+          {!soldOut && inquiryHref && (
+            <Button asChild variant="outline" size="icon" className="shrink-0">
+              <a
+                href={inquiryHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`اسأل عن ${book.title_ar} عبر واتساب`}
+                title="السؤال عن الكتاب"
+              >
+                <IconWhatsApp width={16} height={16} />
+              </a>
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );
 }
+
+export default memo(ProductCard);

@@ -14,7 +14,10 @@
       on Cloudflare, injected into this HTML by the Worker before it is served.
       No store identity is bundled here.
     -->
-    <title></title>
+    <!-- Neutral fallback for previews that bypass the Worker (local/Netlify);
+         Cloudflare rewrites this with the store's real title, useHead does so
+         after client-side navigation. -->
+    <title>مكتبة كتب</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!-- Fonts: only the weights actually used (Plex 400/500/600/700, Amiri 700 for admin display).

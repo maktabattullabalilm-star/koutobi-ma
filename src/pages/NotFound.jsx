@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
+import { useHead } from '../hooks/useHead';
 import { Button } from '@/components/ui/button';
 
 export default function NotFound() {
+  useHead({ title: 'الصفحة غير موجودة', noindex: true });
   return (
     <div className="container-x py-20 text-center">
       <div className="text-5xl font-bold text-brand">٤٠٤</div>

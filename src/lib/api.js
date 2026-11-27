@@ -4,6 +4,30 @@ import { HIDDEN_EDITION_SPECS_KEY, buildCategoryTree, parseHiddenEditionSpecs } 
 import { DataError, asFetchError } from './dataError';
 
 const NOT_CONFIGURED = 'تعذّر الاتصال بقاعدة البيانات — تحقّق من الإنترنت ثم أعد تحميل الصفحة';
+// Catalog search/sort is client-side (Arabic-aware scoring across books and
+// bundles), so the list must be complete. Bound it so a growing catalogue
+// cannot turn into an unbounded download; today's catalogue is far below this.
+const CATALOG_FETCH_LIMIT = 1000;
+
+/**
+ * Coalesce identical reads that start in the same tick. Header, Footer and the
+ * page hook each ask for categories/bundles on mount; without this they issue
+ * the same Supabase queries 3× (6 round-trips for categories alone). Unlike a
+ * TTL cache this never serves stale data to a later navigation.
+ */
+const inFlight = new Map();
+function dedupe(key, loader) {
+  if (inFlight.has(key)) return inFlight.get(key);
+  const promise = (async () => {
+    try {
+      return await loader();
+    } finally {
+      if (inFlight.get(key) === promise) inFlight.delete(key);
+    }
+  })();
+  inFlight.set(key, promise);
+  return promise;
+}
 
 // ---------- Catalog (customer side) ----------
 
@@ -14,7 +38,7 @@ async function attachImages(books) {
   try {
     const { data, error } = await sb
       .from('book_images')
-      .select('*')
+      .select('book_id, url, position')
       .in(
         'book_id',
         books.map((b) => b.id)
@@ -68,7 +92,13 @@ export async function getBookSearchIndex() {
   }
 }
 
-export async function getBooks({ category, categories, q } = {}) {
+export function getBooks({ category, categories, q, limit } = {}) {
+  return dedupe(`books:${JSON.stringify({ category, categories, q, limit })}`, () =>
+    readBooks({ category, categories, q, limit })
+  );
+}
+
+async function readBooks({ category, categories, q, limit }) {
   const sb = supabase;
   if (!sb) throw new Error(NOT_CONFIGURED);
 
@@ -81,6 +111,7 @@ export async function getBooks({ category, categories, q } = {}) {
     const needle = q.trim().replace(/[%_,]/g, '');
     query = query.or(`title_ar.ilike.%${needle}%,author_ar.ilike.%${needle}%`);
   }
+  query = query.limit(limit || CATALOG_FETCH_LIMIT);
 
   const { data, error } = await query;
   if (error) throw new Error(error.message);
@@ -103,7 +134,11 @@ function normalizeBundle(row) {
   };
 }
 
-export async function getBundles() {
+export function getBundles() {
+  return dedupe('bundles', readBundles);
+}
+
+async function readBundles() {
   const sb = supabase;
   if (!sb) throw new DataError('fetch');
   const now = new Date().toISOString();
@@ -126,9 +161,28 @@ export async function getBundles() {
   );
 }
 
+/** One offer only: PackDetail used to download the whole bundle catalogue. */
 export async function getBundle(id) {
-  const bundles = await getBundles();
-  return bundles.find((bundle) => bundle.id === id) || null;
+  const sb = supabase;
+  if (!sb) throw new DataError('fetch');
+  const now = new Date().toISOString();
+  const { data, error } = await sb
+    .from('bundle_offers')
+    .select(
+      '*, bundle_offer_books(book_id, books(title_ar, author_ar, cover_image, stock_qty, price, category, categories))'
+    )
+    .eq('id', id)
+    .eq('is_active', true)
+    .or(`starts_at.is.null,starts_at.lte.${now}`)
+    .or(`ends_at.is.null,ends_at.gt.${now}`)
+    .limit(1)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  return normalizeBundle({
+    ...data,
+    component_total: data.bundle_offer_books?.reduce((sum, item) => sum + Number(item.books?.price || 0), 0),
+  });
 }
 
 export async function getBook(id) {
@@ -142,7 +196,11 @@ export async function getBook(id) {
   return withImages;
 }
 
-export async function getCategories() {
+export function getCategories() {
+  return dedupe('categories', readCategories);
+}
+
+async function readCategories() {
   const sb = supabase;
   if (!sb) throw new DataError('fetch');
   try {
@@ -213,7 +271,8 @@ export async function getRelatedBooks(book, limit = 4) {
         ? [book.category]
         : [];
   if (!scope.length) return [];
-  const all = await getBooks({ categories: scope });
+  // Ask the server for a bounded page; related cards only need cover images.
+  const all = await getBooks({ categories: scope, limit: limit + 1 });
   return all.filter((b) => b.id !== book.id).slice(0, limit);
 }
 

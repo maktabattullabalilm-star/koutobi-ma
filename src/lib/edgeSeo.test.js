@@ -39,6 +39,15 @@ describe('edge SEO renderers (backlog 31)', () => {
     expect(tags).toContain('"addressCountry":"MA"');
   });
 
+  it('warms the Supabase origin before the SPA boots', () => {
+    const { tags } = headTags(identity, {
+      siteUrl: 'https://shop.ma',
+      path: '/',
+      preconnect: [{ href: 'https://project.supabase.co', crossorigin: true }],
+    });
+    expect(tags).toContain('<link rel="preconnect" href="https://project.supabase.co" crossorigin>');
+  });
+
   it('escapes HTML in identity values', () => {
     const { tags } = headTags(
       { ...identity, site_name: '<script>alert(1)</script>' },

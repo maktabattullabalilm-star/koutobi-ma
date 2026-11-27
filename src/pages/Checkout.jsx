@@ -8,6 +8,7 @@ import { formatPrice } from '../lib/format';
 import { checkoutOrderLink } from '../lib/whatsapp';
 import { useSiteContact } from '../hooks/useSiteContact';
 import { useStorefrontContent } from '../hooks/useStorefrontContent';
+import { useHead } from '../hooks/useHead';
 import { useToast } from '../components/Toast';
 import { IconCart, IconCash, IconHeadset } from '../components/icons';
 import BookCover from '../components/BookCover';
@@ -17,6 +18,7 @@ import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 
 export default function Checkout() {
+  useHead({ title: 'إتمام الطلب', path: '/checkout' });
   const { items, total, count, clear } = useCart();
   const { whatsapp } = useSiteContact();
   const checkoutSection = useStorefrontContent()?.checkout;

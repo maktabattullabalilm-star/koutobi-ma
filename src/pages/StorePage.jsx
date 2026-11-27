@@ -4,7 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { getStorePage } from '../lib/storePages';
 import { useHead } from '../hooks/useHead';
-import { Button } from '@/components/ui/button';
+import NotFound from './NotFound';
 
 export default function StorePage() {
   const { slug } = useParams();
@@ -26,20 +26,16 @@ export default function StorePage() {
     };
   }, [slug]);
 
-  useHead({ title: page?.title, description: page?.meta_description || undefined, path: `/${slug}` });
+  useHead({
+    title: !loading && !page ? 'الصفحة غير موجودة' : page?.title,
+    description: page?.meta_description || undefined,
+    path: `/pages/${slug}`,
+    noindex: !loading && !page,
+  });
 
   if (loading)
     return <div className="container-x py-20 text-center text-sm text-soft">جارٍ تحميل الصفحة…</div>;
-  if (!page)
-    return (
-      <div className="container-x py-20 text-center">
-        <h1 className="text-2xl font-bold text-ink">الصفحة غير موجودة</h1>
-        <p className="mt-2 text-sm text-soft">قد تكون الصفحة مخفية أو أن الرابط غير صحيح.</p>
-        <Button asChild className="mt-5">
-          <Link to="/">العودة للرئيسية</Link>
-        </Button>
-      </div>
-    );
+  if (!page) return <NotFound />;
 
   return (
     <article className="container-x py-10 sm:py-16">

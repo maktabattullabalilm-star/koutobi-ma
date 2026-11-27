@@ -23,7 +23,10 @@ export function pageTitle(identity, title) {
   return suffix ? `${title} | ${suffix}` : `${title} | ${site}`;
 }
 
-export function headTags(identity, { title, description, image, type = 'website', siteUrl, path }) {
+export function headTags(
+  identity,
+  { title, description, image, type = 'website', siteUrl, path, preconnect = [] }
+) {
   const fullTitle = pageTitle(identity, title);
   const desc = description || identity.meta_description || '';
   const ogImage = image || identity.og_image_url || '';
@@ -53,6 +56,11 @@ export function headTags(identity, { title, description, image, type = 'website'
   };
 
   const tags = [
+    // Warm the origins the SPA will call before its JS finishes downloading.
+    ...preconnect.map(
+      ({ href, crossorigin }) =>
+        `<link rel="preconnect" href="${escapeHtml(href)}"${crossorigin ? ' crossorigin' : ''}>`
+    ),
     `<meta name="description" content="${escapeHtml(desc)}">`,
     `<meta property="og:type" content="${escapeHtml(type)}">`,
     `<meta property="og:site_name" content="${escapeHtml(identity.site_name)}">`,
@@ -163,7 +171,10 @@ export function errorResponse(status = 503) {
 }
 
 /** Inject the identity into the SPA shell before it reaches the client. */
-export function rewriteHtml(response, { identity, title, description, image, type, siteUrl, path }) {
+export function rewriteHtml(
+  response,
+  { identity, title, description, image, type, siteUrl, path, preconnect }
+) {
   const { fullTitle, tags } = headTags(identity, {
     title,
     description,
@@ -171,6 +182,7 @@ export function rewriteHtml(response, { identity, title, description, image, typ
     type,
     siteUrl,
     path,
+    preconnect,
   });
 
   return new HTMLRewriter()

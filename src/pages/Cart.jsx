@@ -4,6 +4,7 @@ import { formatPrice } from '../lib/format';
 import { generalInquiryLink } from '../lib/whatsapp';
 import { useSiteContact } from '../hooks/useSiteContact';
 import { useStorefrontContent } from '../hooks/useStorefrontContent';
+import { useHead } from '../hooks/useHead';
 import BookCover from '../components/BookCover';
 import PackCover from '../components/PackCover';
 import { IconCart, IconClose, IconTruck } from '../components/icons';
@@ -11,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 
 export default function Cart() {
+  useHead({ title: 'سلة التسوق', path: '/cart' });
   const { items, remove, setQty, count, total } = useCart();
   const { whatsapp } = useSiteContact();
   const cartSection = useStorefrontContent()?.cart;
