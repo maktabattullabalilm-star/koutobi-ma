@@ -2,6 +2,7 @@ import { handleUploadImage } from './api/upload-image.js';
 import { handleDeleteImage } from './api/delete-image.js';
 import { handleCoverSource } from './api/cover-source.js';
 import { handleCoverVariants } from './api/cover-variants.js';
+import { handleCloudflareUsage } from './api/cloudflare-usage.js';
 import { loadIdentity, loadItemMeta, loadSitemapPaths, siteUrl } from './lib/identity.js';
 import { errorResponse, renderManifest, renderRobots, renderSitemap, rewriteHtml } from './lib/seo.js';
 
@@ -22,6 +23,7 @@ const API_ROUTES = {
   '/api/delete-image': handleDeleteImage,
   '/api/cover-source': handleCoverSource,
   '/api/cover-variants': handleCoverVariants,
+  '/api/cloudflare-usage': handleCloudflareUsage,
 };
 
 const CACHE = { 'cache-control': 'public, max-age=60' };

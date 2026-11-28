@@ -111,6 +111,7 @@ your TEST order row must be there, with its items in `order_items`.
 - [ ] Product cards show a WhatsApp icon with the exact book title; sold-out books offer «اسأل عن توفره»
 - [ ] Refreshing `/thank-you` keeps the order number; opening it with no recent order shows a neutral message
 - [ ] `/pages/unknown-slug` shows the 404 page and returns HTTP 404; `/book/unknown-id` still renders a normal page (no false 404 during DB errors)
+- [ ] Admin → «استهلاك Cloudflare» shows 30-day Worker/R2 numbers, quota bars, a cost estimate, and a refresh button; with no token configured it shows setup instructions instead of an error
 - [ ] Orders board shows the TEST order → change its status → confirm it sticks after reload
 - [ ] Edit a book → «تصنيفات إضافية» → tick a second category → save → the book appears under both categories in the storefront, with the primary on its card
 - [ ] In that same form set عدد الصفحات to a large value (e.g. 500000) → save → reload → it persists

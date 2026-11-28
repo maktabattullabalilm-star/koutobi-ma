@@ -81,6 +81,7 @@ as the version bump — `changelog.test.js` fails if `APP_VERSION` has no entry.
 
 | Version | Date | Summary |
 | --- | --- | --- |
+| `1.3.9` | 2026-11-28 | Admin «استهلاك Cloudflare» section: 30-day Worker/R2 analytics from a read-only token, cost estimate, quota alerts, and edge caching |
 | `1.3.8` | 2026-11-27 | Storefront payload and render optimizations: card-only book columns, gallery images fetched on the detail page only, cached categories/bundles, grid-aware `sizes`, memoized Arabic search tokens, debounced catalog URL writes, and duplicate-fetch fixes |
 | `1.3.7` | 2026-11-27 | Admin attention zone regrouped into four compact cards and recent orders into a three-row preview, both with paginated dialogs; books/orders/stock/cover lists now fetch one server-side page instead of the whole table; storefront critical JS cut by ~90 kB gzip, shell renders during identity load, product-aware WhatsApp enquiries, real 404s, durable receipt |
 | `1.3.6` | 2026-11-26 | Responsive cover variants: uploads write 400/800/1200 WebP next to the original and the storefront picks one via `srcSet` (with a plain-`src` fallback for covers not yet upgraded), plus an admin «ترقية الأغلفة» backfill, variant-aware deletion and orphan sweep |
