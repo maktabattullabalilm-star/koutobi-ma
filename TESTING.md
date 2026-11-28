@@ -115,10 +115,8 @@ your TEST order row must be there, with its items in `order_items`.
 - [ ] Orders board shows the TEST order → change its status → confirm it sticks after reload
 - [ ] Admin → «الطبعات» lists suggested groups → tick the members of one → «ربط» → open one of those books in the storefront and confirm the «الطبعات المتوفرة» strip shows the others
 - [ ] Admin → «الطبعات» is paged 20 groups per page with a counter; the last page steps back automatically after linking its only group
-- [ ] Each member row has an (i) button → the panel shows full title, author, publisher, pages, price, stock state and link state, plus «عرض في المتجر» and «تعديل»
 - [ ] Each member row shows the book title, publisher, author, price, pages, size, binding and edition — enough to judge without opening the panel
-- [ ] Hovering a row opens the full-record panel with no network request; moving into the panel keeps it open, and its links are clickable
-- [ ] The panel shows subtitle, edition, size, binding, paper, ISBN, categories, old price and the opening of the description when present
+- [ ] Clicking (i) opens the full-record panel (title, subtitle, author, publisher, edition, size, binding, paper, pages, ISBN, categories, old price, stock, description opening) plus «عرض في المتجر» and «تعديل», with no network request; hovering a row does nothing
 - [ ] Opening Admin → «الطبعات» downloads one page of groups only (Network tab: one `admin_suggest_work_groups` call, no full `books` select)
 - [ ] In the book form, the editions picker searches 20 books per page instead of loading the whole catalogue
 - [ ] Switch editions from the strip → the URL, price, stock and gallery change, and the back button returns to the previous edition

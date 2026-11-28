@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   WORK_GROUPS_PAGE_SIZE,
@@ -19,7 +19,7 @@ import { Spinner } from '@/components/ui/spinner';
 /**
  * Everything a reviewer needs to judge whether two rows are one work or two different books
  * with a similar title. All of it already arrives with the group — opening this panel must
- * never fire a request, because the reviewer hovers across dozens of rows.
+ * never fire a request.
  */
 function BookDetails({ book }) {
   const price = formatPrice(book.price);
@@ -116,11 +116,6 @@ export default function WorksAdmin() {
   const [page, setPage] = useState(1);
   const [error, setError] = useState('');
   const [picked, setPicked] = useState({}); // groupKey → Set(bookId)
-  // Which row's details panel is open. Hover opens it, and clicking the (i) still works for
-  // touch devices where hover never fires.
-  const [hovered, setHovered] = useState('');
-  // Delays closing the details panel so the pointer can travel from row to panel (portalled).
-  const hoverTimer = useRef(null);
   const [busyKey, setBusyKey] = useState('');
 
   const load = useCallback(async (targetPage) => {
@@ -247,22 +242,7 @@ export default function WorksAdmin() {
 
                 <ul className="divide-y divide-line/70 rounded-lg border border-line bg-white">
                   {group.books.map((book) => (
-                    <li
-                      key={book.id}
-                      className="flex items-start gap-3 p-2 hover:bg-gray-50"
-                      // Hover opens the panel. The content renders in a portal, so leaving the
-                      // row must be delayed: otherwise moving the pointer into the panel closes
-                      // it before it can be read (or its links clicked).
-                      onMouseEnter={() => {
-                        if (hoverTimer.current) clearTimeout(hoverTimer.current);
-                        setHovered(book.id);
-                      }}
-                      onMouseLeave={() => {
-                        hoverTimer.current = setTimeout(() => {
-                          setHovered((current) => (current === book.id ? '' : current));
-                        }, 150);
-                      }}
-                    >
+                    <li key={book.id} className="flex items-start gap-3 p-2 hover:bg-gray-50">
                       <input
                         type="checkbox"
                         className="mt-4 h-4 w-4 shrink-0 accent-brand"
@@ -296,10 +276,7 @@ export default function WorksAdmin() {
                         </span>
                       </label>
 
-                      <Popover
-                        open={hovered === book.id}
-                        onOpenChange={(next) => setHovered(next ? book.id : '')}
-                      >
+                      <Popover>
                         <PopoverTrigger asChild>
                           <button
                             type="button"
@@ -309,19 +286,7 @@ export default function WorksAdmin() {
                             <IconInfo width={16} height={16} />
                           </button>
                         </PopoverTrigger>
-                        <PopoverContent
-                          align="end"
-                          className="w-auto p-3"
-                          onMouseEnter={() => {
-                            if (hoverTimer.current) clearTimeout(hoverTimer.current);
-                            setHovered(book.id);
-                          }}
-                          onMouseLeave={() => {
-                            hoverTimer.current = setTimeout(() => {
-                              setHovered((current) => (current === book.id ? '' : current));
-                            }, 150);
-                          }}
-                        >
+                        <PopoverContent align="end" className="w-auto p-3">
                           <BookDetails book={book} />
                         </PopoverContent>
                       </Popover>
