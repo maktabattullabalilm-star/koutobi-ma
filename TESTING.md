@@ -111,7 +111,7 @@ your TEST order row must be there, with its items in `order_items`.
 - [ ] Product cards show a WhatsApp icon with the exact book title; sold-out books offer «اسأل عن توفره»
 - [ ] Refreshing `/thank-you` keeps the order number; opening it with no recent order shows a neutral message
 - [ ] `/pages/unknown-slug` shows the 404 page and returns HTTP 404; `/book/unknown-id` still renders a normal page (no false 404 during DB errors)
-- [ ] Admin → «استهلاك Cloudflare» shows 30-day Worker/R2 numbers, quota bars, a cost estimate, and a refresh button; with no token configured it shows setup instructions instead of an error
+- [ ] Admin → «الاستخدام» shows the Cloudflare section (Worker/R2 numbers, quota bars, cost estimate) and the Supabase section (service requests, DB/Storage/disk, user and record counts); each refreshes independently, and missing tokens show setup instructions instead of errors
 - [ ] Orders board shows the TEST order → change its status → confirm it sticks after reload
 - [ ] Admin → «الطبعات» lists suggested groups → tick the members of one → «ربط» → open one of those books in the storefront and confirm the «الطبعات المتوفرة» strip shows the others
 - [ ] Switch editions from the strip → the URL, price, stock and gallery change, and the back button returns to the previous edition

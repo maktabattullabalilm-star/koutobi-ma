@@ -36,7 +36,7 @@ const LINKS = [
   { to: '/admin/covers', label: 'ترقية الأغلفة', Icon: Image },
   { to: '/admin/works', label: 'الطبعات', Icon: IconLayers },
   { to: '/admin/offers', label: 'العروض والخصومات', Icon: Tags },
-  { to: '/admin/cloudflare', label: 'استهلاك Cloudflare', Icon: Cloud },
+  { to: '/admin/usage', label: 'الاستخدام', Icon: Cloud },
   { to: '/admin/changelog', label: 'سجل التغييرات', Icon: History },
 ];
 

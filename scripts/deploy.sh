@@ -126,9 +126,9 @@ client_config="$root/.wrangler.client.jsonc"
 node - \
   "$root/wrangler.jsonc" "$client_config" \
   "$R2_BUCKET" "$WORKER_NAME" "$SITE_URL" \
-  "$WRANGLER_SUPABASE_URL" "$WRANGLER_SUPABASE_ANON_KEY" "$CLOUDFLARE_ACCOUNT_ID" <<'NODE'
+  "$WRANGLER_SUPABASE_URL" "$WRANGLER_SUPABASE_ANON_KEY" "$CLOUDFLARE_ACCOUNT_ID" "$SUPABASE_PROJECT_REF" <<'NODE'
 const fs = require('fs');
-const [source, out, bucket, worker, siteUrl, supabaseUrl, supabaseAnonKey, accountId] = process.argv.slice(2);
+const [source, out, bucket, worker, siteUrl, supabaseUrl, supabaseAnonKey, accountId, projectRef] = process.argv.slice(2);
 const config = JSON.parse(fs.readFileSync(source, 'utf8'));
 config.name = worker;
 if (Array.isArray(config.r2_buckets) && config.r2_buckets.length) {
@@ -141,6 +141,7 @@ config.vars = {
   SUPABASE_ANON_KEY: supabaseAnonKey,
   // Public identifiers for the admin Cloudflare-usage section (no secrets).
   CF_ACCOUNT_ID: accountId,
+  SUPABASE_PROJECT_REF: projectRef,
   WORKER_NAME: worker,
   R2_BUCKET: bucket,
 };
