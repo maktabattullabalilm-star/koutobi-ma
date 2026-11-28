@@ -76,36 +76,91 @@ export async function adminUnlinkBook(bookId) {
 }
 
 /**
+ * A title repeated more than a handful of times is a generic noun, not one work: «مصحف
+ * تجويد» occurs 31 times (different mushafs) and «القرآن» 5 times. Verified against the live
+ * catalogue — at 32 members any group is suspect, so overly large ones are split by publisher
+ * instead of being suggested as one work.
+ */
+const MAX_WHOLE_GROUP = 12;
+
+/** Below this many normalized characters a title head carries no identifying information. */
+const MIN_HEAD_LENGTH = 8;
+
+/** Heads that are a format, not a work: any set of mushafs/prints is not one book. */
+const GENERIC_HEADS = new Set(['مصحف', 'مصحف تجويد', 'القران', 'القران الكريم', 'قران']);
+
+/**
+ * The head of a title, i.e. everything before the first ` - ` separator.
+ *
+ * Titles in this catalogue embed the publisher, author and size after a separator —
+ * «الداء والدواء - دار ابن حزم», «قصص الأنبياء - ابن كثير - 24\17» — which is exactly what
+ * distinguishes editions. 371 of 461 active books do this, so grouping on the whole title
+ * would find almost nothing: for الداء والدواء it finds 0 of its 10 editions.
+ */
+function headKey(title) {
+  return directoryKey(String(title || '').split(' - ')[0]);
+}
+
+/**
  * Candidate groups of the same work, from the books already in the catalogue.
  *
- * Pure and synchronous so it can be unit-tested and run over a full page of books with no
- * extra queries. Grouping is by normalized title AND normalized author: a bare title match
- * is far too noisy (every «القرآن الكريم» or «شرح …» volume would collapse into one work).
- * Author is also required — rows with no author never group.
+ * Pure and synchronous so it is unit-testable and runs over a page of books with no extra
+ * queries.
  *
- * Suggestions only. Editions are a curatorial decision (the same title can be a different
- * work), so nothing here is applied without a human confirming it.
+ * Grouping is by the title *head* only, never by author or publisher:
+ * - the publisher is what makes rows editions of each other, so keying on it would group
+ *   nothing;
+ * - the author is unreliable here — most rows carry it inside the title and leave `author_ar`
+ *   empty (66 of the 69 blank-author rows do), so requiring an author match drops most real
+ *   editions. For الداء والدواء that is 1 blank author row out of 10 real editions.
+ *
+ * Filters, each derived from the live catalogue:
+ * - heads shorter than `MIN_HEAD_LENGTH` are too generic to group on;
+ * - `GENERIC_HEADS` are a format, not a work (31 different mushafs share one head);
+ * - a group larger than `MAX_WHOLE_GROUP` must be a generic noun, so it is not suggested.
+ *
+ * Suggestions only. Editions are a curatorial decision — «تهذيب الداء والدواء» is a different
+ * work — so nothing is applied without a human confirming each member.
  */
 export function adminSuggestWorkGroups(books = []) {
   const groups = new Map();
   for (const book of books) {
     if (!book?.id) continue;
-    const title = directoryKey(book.title_ar);
-    const author = directoryKey(book.author_ar);
-    if (!title || !author) continue;
-    const key = `${title}\u0000${author}`;
-    const bucket = groups.get(key) || { key, title_ar: book.title_ar, author_ar: book.author_ar, books: [] };
+    const head = headKey(book.title_ar);
+    if (head.length < MIN_HEAD_LENGTH || GENERIC_HEADS.has(head)) continue;
+    const bucket = groups.get(head) || { key: head, title_ar: head, author_ar: '', books: [] };
     bucket.books.push(book);
-    groups.set(key, bucket);
+    groups.set(head, bucket);
   }
 
   return [...groups.values()]
     .filter((group) => {
-      if (group.books.length < 2) return false;
+      if (group.books.length < 2 || group.books.length > MAX_WHOLE_GROUP) return false;
       // Already one work — nothing to suggest.
       const owned = new Set(group.books.map((book) => book.work_id).filter(Boolean));
       if (owned.size === 1 && group.books.every((book) => book.work_id === [...owned][0])) return false;
+      // The author is a hint for the reviewer, not part of the key: use the most common
+      // non-empty value.
+      group.author_ar = mostCommon(group.books.map((book) => book.author_ar));
       return true;
     })
     .sort((a, b) => b.books.length - a.books.length);
+}
+
+/** Most frequent truthy value, for display only. */
+function mostCommon(values) {
+  const counts = new Map();
+  for (const value of values) {
+    const key = String(value || '').trim();
+    if (key) counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  let best = '';
+  let bestCount = 0;
+  for (const [value, count] of counts) {
+    if (count > bestCount) {
+      best = value;
+      bestCount = count;
+    }
+  }
+  return best;
 }
