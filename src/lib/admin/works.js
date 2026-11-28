@@ -101,11 +101,58 @@ function headKey(title) {
   return directoryKey(String(title || '').split(' - ')[0]);
 }
 
+/** Groups per page on the suggested-editions screen. */
+export const WORK_GROUPS_PAGE_SIZE = 20;
+
 /**
- * Candidate groups of the same work, from the books already in the catalogue.
+ * One page of suggested edition groups, computed and paged server-side.
  *
- * Pure and synchronous so it is unit-testable and runs over a page of books with no extra
- * queries.
+ * Grouping has to see the whole catalogue — a duplicate pair whose members land on different
+ * pages of a client-side page loop would never be found — so the grouping runs in the
+ * `admin_suggest_work_groups` RPC and only one page of groups crosses the wire. The function
+ * applies the same rules as `adminSuggestWorkGroups`: title head, min length, generic-head
+ * denylist, 2..12 members, and already-linked groups excluded.
+ */
+export async function adminGetSuggestedWorkGroups({ page = 1, pageSize = WORK_GROUPS_PAGE_SIZE } = {}) {
+  const size = Math.max(1, Number(pageSize) || WORK_GROUPS_PAGE_SIZE);
+  const from = (Math.max(1, Number(page) || 1) - 1) * size;
+  const { data, error } = await supabase.rpc('admin_suggest_work_groups', {
+    p_limit: size,
+    p_offset: from,
+  });
+  if (error) throwDb(error);
+  const list = Array.isArray(data) ? data : [];
+  const rows = list.map((row) => ({
+    key: row.head,
+    title_ar: row.title_ar,
+    author_ar: row.author_ar || '',
+    books: row.books || [],
+  }));
+  const total = Number(list[0]?.total_count ?? 0);
+  return { groups: rows, total };
+}
+
+/** Sibling editions of one work — small and bounded, never the whole catalogue. */
+export async function adminGetWorkEditions(workId, excludeId) {
+  if (!workId) return [];
+  const { data, error } = await supabase
+    .from('books')
+    .select(
+      'id, title_ar, author_ar, publisher_ar, pages, price, cover_image, stock_qty, is_out_of_stock, work_id'
+    )
+    .eq('work_id', workId)
+    .order('price', { ascending: true });
+  if (error) throwDb(error);
+  return (data || []).filter((book) => book.id !== excludeId);
+}
+
+/**
+ * Candidate groups of the same work, computed in the browser.
+ *
+ * Kept for tests and for callers that already hold the full list. The admin screen uses the
+ * RPC above instead, because paging a 20-row slice through this would miss most duplicates.
+ *
+ * Pure and synchronous so it is unit-testable.
  *
  * Grouping is by the title *head* only, never by author or publisher:
  * - the publisher is what makes rows editions of each other, so keying on it would group

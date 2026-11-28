@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -6,8 +6,10 @@ import {
   adminCreateBookImage,
   adminCreateWork,
   adminDeleteBookImage,
+  adminGetBook,
   adminGetBookImages,
   adminGetBooks,
+  adminGetWorkEditions,
   adminLinkBooks,
   adminUnlinkBook,
   adminUpdateBook,
@@ -120,9 +122,8 @@ export default function BookForm() {
   const [sizeOpts, setSizeOpts] = useState([]);
   const [authors, setAuthors] = useState([]);
   const [publishers, setPublishers] = useState([]);
-  // Linked editions. `allBooks` is the bounded catalogue the picker searches; editions are
-  // the siblings currently sharing this book's work.
-  const [allBooks, setAllBooks] = useState([]);
+  // Linked editions: the siblings of this book's work. Bounded by the work, never the whole
+  // catalogue — the picker searches server-side, one page at a time.
   const [editions, setEditions] = useState([]);
   const [workTitle, setWorkTitle] = useState('');
   const [workBusy, setWorkBusy] = useState(false);
@@ -174,10 +175,8 @@ export default function BookForm() {
       setForm({ ...EMPTY, cover_image: '' });
       return;
     }
-    Promise.all([adminGetBooks(), adminGetBookImages(id)])
-      .then(([list, imgs]) => {
-        setAllBooks(list || []);
-        const b = list.find((x) => x.id === id);
+    Promise.all([adminGetBook(id), adminGetBookImages(id)])
+      .then(async ([b, imgs]) => {
         if (!b) {
           show('الكتاب غير موجود', 'error');
           navigate('/admin/books');
@@ -201,7 +200,8 @@ export default function BookForm() {
         resetGallery(rows);
         if (b.work_id) {
           setWorkTitle(b.title_ar || '');
-          setEditions((list || []).filter((x) => x.work_id === b.work_id && x.id !== b.id));
+          // Bounded: only this work's siblings, never the whole catalogue.
+          setEditions(await adminGetWorkEditions(b.work_id, b.id));
         }
       })
       .catch((e) => show(e.message, 'error'))
@@ -209,6 +209,12 @@ export default function BookForm() {
   }, [id, isEdit, navigate, resetGallery, show]);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  // One page of books for the editions picker — never the whole catalogue (461 rows today).
+  const searchBooksPage = useCallback(async ({ q, page, pageSize }) => {
+    const rows = (await adminGetBooks({ page, pageSize, q })) || [];
+    return { rows, total: rows.total ?? rows.length };
+  }, []);
 
   // ---- Linked editions ----------------------------------------------------
   // Linking writes immediately rather than waiting for Save: it is a relationship between
@@ -229,9 +235,7 @@ export default function BookForm() {
         setWorkTitle(work.title_ar);
       }
       await adminLinkBooks(workId, [otherId]);
-      const rows = (await adminGetBooks()) || [];
-      setAllBooks(rows);
-      setEditions(rows.filter((b) => b.work_id === workId && b.id !== id));
+      setEditions(await adminGetWorkEditions(workId, id));
       show('تم ربط الطبعة ✓');
     } catch (err) {
       show(err.message, 'error');
@@ -245,13 +249,11 @@ export default function BookForm() {
     try {
       await adminUnlinkBook(otherId);
       // Unlinking may dissolve the work (fewer than two members left).
-      const rows = (await adminGetBooks()) || [];
-      setAllBooks(rows);
-      const stillLinked = rows.filter((b) => b.id === id)[0];
-      const workId = stillLinked?.work_id || null;
+      const fresh = await adminGetBook(id);
+      const workId = fresh?.work_id || null;
       setForm((f) => ({ ...f, work_id: workId }));
       if (!workId) setWorkTitle('');
-      setEditions(rows.filter((b) => b.work_id === workId && b.id !== id));
+      setEditions(workId ? await adminGetWorkEditions(workId, id) : []);
       show('تم فصل الطبعة ✓');
     } catch (err) {
       show(err.message, 'error');
@@ -939,7 +941,7 @@ export default function BookForm() {
               )}
 
               <BookSearchPicker
-                books={allBooks}
+                fetchPage={searchBooksPage}
                 excludeIds={[id, ...editions.map((b) => b.id)]}
                 onPick={linkEdition}
                 disabled={workBusy}

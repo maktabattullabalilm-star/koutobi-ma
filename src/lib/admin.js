@@ -53,8 +53,11 @@ export {
 } from './admin/stock';
 export { adminGetOrderCounts, adminGetOrders, adminStats, adminUpdateOrderStatus } from './admin/orders';
 export {
+  WORK_GROUPS_PAGE_SIZE,
   adminCreateWork,
   adminDeleteWork,
+  adminGetSuggestedWorkGroups,
+  adminGetWorkEditions,
   adminGetWorks,
   adminLinkBooks,
   adminSuggestWorkGroups,

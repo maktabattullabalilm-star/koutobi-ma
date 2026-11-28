@@ -16,6 +16,7 @@ import {
   Heart,
   Image,
   Inbox,
+  Info,
   LayoutGrid,
   Layers,
   LogOut,
@@ -54,6 +55,7 @@ export const IconUser = adapt(User, 22);
 export const IconMenu = adapt(Menu, 24);
 export const IconClose = adapt(X, 22);
 export const IconEye = adapt(Eye, 18);
+export const IconInfo = adapt(Info, 16);
 export const IconHeart = adapt(Heart, 18);
 export const IconPhone = adapt(Phone, 20);
 export const IconMail = adapt(Mail, 18);

@@ -85,6 +85,7 @@ const books = await import('./books');
 const orders = await import('./orders');
 const catalog = await import('./catalog');
 const stock = await import('./stock');
+const works = await import('./works');
 
 beforeEach(() => {
   state.calls = [];
@@ -205,5 +206,40 @@ describe('admin/stock', () => {
   it('returns null for missing settings (fail open)', async () => {
     state.tableData = [];
     await expect(stock.getAppSetting('missing')).resolves.toBeNull();
+  });
+});
+
+describe('admin/works — server-side grouping', () => {
+  it('asks for exactly one page of groups, computed server-side', async () => {
+    await works.adminGetSuggestedWorkGroups({ page: 2, pageSize: 20 });
+    // 20 per page ⇒ page 2 starts at offset 20. The client never sends a book limit: grouping
+    // must see the whole catalogue, so it happens in the RPC and only groups cross the wire.
+    expect(state.calls).toContainEqual(['rpc', 'admin_suggest_work_groups', { p_limit: 20, p_offset: 20 }]);
+    expect(state.calls.filter(([t]) => t === 'books')).toEqual([]);
+  });
+
+  it('defaults to the first page of 20', async () => {
+    await works.adminGetSuggestedWorkGroups();
+    expect(state.calls).toContainEqual(['rpc', 'admin_suggest_work_groups', { p_limit: 20, p_offset: 0 }]);
+  });
+
+  it('reads sibling editions of one work, never the catalogue', async () => {
+    state.tableData = [
+      { id: 'a', work_id: 'w1', price: 70 },
+      { id: 'b', work_id: 'w1', price: 85 },
+    ];
+    const rows = await works.adminGetWorkEditions('w1', 'a');
+    expect(callsFor('books', 'eq')).toContainEqual(['work_id', 'w1']);
+    // The current book is filtered out so it never shows as its own edition.
+    expect(rows.map((b) => b.id)).toEqual(['b']);
+  });
+
+  it('returns no query at all when a book has no work', async () => {
+    expect(await works.adminGetWorkEditions(null, 'a')).toEqual([]);
+    expect(state.calls.filter(([t]) => t === 'books')).toEqual([]);
+  });
+
+  it('exposes the page size the screen renders', () => {
+    expect(works.WORK_GROUPS_PAGE_SIZE).toBe(20);
   });
 });
