@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   WORK_GROUPS_PAGE_SIZE,
@@ -17,37 +17,65 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Spinner } from '@/components/ui/spinner';
 
 /**
- * The one fact a reviewer needs to decide whether two rows are the same work: are they the
- * same book from different publishers, or genuinely different books that share a title?
- * Everything here comes from the row itself; nothing is fetched per book.
+ * Everything a reviewer needs to judge whether two rows are one work or two different books
+ * with a similar title. All of it already arrives with the group — opening this panel must
+ * never fire a request, because the reviewer hovers across dozens of rows.
  */
 function BookDetails({ book }) {
+  const price = formatPrice(book.price);
+  const wasPrice =
+    book.old_price && Number(book.old_price) > Number(book.price) ? formatPrice(book.old_price) : '';
+  const categories = Array.isArray(book.categories) ? book.categories.join(' · ') : '';
+
   const rows = [
     ['العنوان', book.title_ar],
+    ['العنوان الفرعي', book.subtitle_ar],
     ['المؤلف', book.author_ar],
     ['الناشر', book.publisher_ar],
-    ['الصفحات', book.pages ? `${book.pages} صفحة` : ''],
-    [
-      'الحالة',
-      isSoldOut(book) ? 'نفدت الكمية' : `متوفر${book.stock_qty != null ? ` (${book.stock_qty})` : ''}`,
-    ],
+    ['الطبعة', book.edition_ar],
+    ['المقاس', book.size_ar],
+    ['التجليد', book.binding_ar],
+    ['الورق', book.paper_ar],
+    ['الصفحات', book.pages ? `${book.pages}` : ''],
+    ['ISBN', book.isbn],
+    ['التصنيفات', categories],
     ['المجموعة', book.work_id ? 'مرتبطة بطبعات' : 'غير مرتبطة'],
   ].filter(([, value]) => value);
 
   return (
-    <div className="w-64">
-      <p className="mb-2 text-xs font-bold text-ink">بيانات النسخة</p>
+    <div className="w-80">
+      <div className="mb-2 border-b border-line/70 pb-2">
+        <span className="text-sm font-bold text-brand">{price}</span>
+        {wasPrice && <span className="ms-2 text-xs text-soft line-through">{wasPrice}</span>}
+        <span className="ms-2 text-xs font-semibold text-ink">
+          {isSoldOut(book) ? 'نفدت الكمية' : `متوفر${book.stock_qty != null ? ` · ${book.stock_qty}` : ''}`}
+        </span>
+      </div>
+
       <dl className="space-y-1.5">
         {rows.map(([label, value]) => (
           <div key={label} className="flex gap-2 text-xs">
-            <dt className="w-16 shrink-0 text-soft">{label}</dt>
-            <dd dir="auto" className="min-w-0 flex-1 font-semibold text-ink">
-              {value}
+            <dt className="w-20 shrink-0 text-soft">{label}</dt>
+            <dd
+              dir="auto"
+              className={`min-w-0 flex-1 font-semibold text-ink ${label === 'ISBN' ? 'font-mono' : ''}`}
+            >
+              {label === 'ISBN' ? <bdi dir="ltr">{value}</bdi> : value}
             </dd>
           </div>
         ))}
       </dl>
-      <div className="mt-2.5 flex gap-2 border-t border-line/70 pt-2">
+
+      {book.description_ar && (
+        <div className="mt-2 border-t border-line/70 pt-2">
+          <p className="mb-1 text-xs text-soft">الوصف</p>
+          <p dir="auto" className="max-h-28 overflow-y-auto text-xs leading-relaxed text-ink">
+            {book.description_ar}
+          </p>
+        </div>
+      )}
+
+      <div className="mt-2.5 flex gap-3 border-t border-line/70 pt-2">
         <Link
           to={`/book/${book.id}`}
           target="_blank"
@@ -88,6 +116,11 @@ export default function WorksAdmin() {
   const [page, setPage] = useState(1);
   const [error, setError] = useState('');
   const [picked, setPicked] = useState({}); // groupKey → Set(bookId)
+  // Which row's details panel is open. Hover opens it, and clicking the (i) still works for
+  // touch devices where hover never fires.
+  const [hovered, setHovered] = useState('');
+  // Delays closing the details panel so the pointer can travel from row to panel (portalled).
+  const hoverTimer = useRef(null);
   const [busyKey, setBusyKey] = useState('');
 
   const load = useCallback(async (targetPage) => {
@@ -214,10 +247,25 @@ export default function WorksAdmin() {
 
                 <ul className="divide-y divide-line/70 rounded-lg border border-line bg-white">
                   {group.books.map((book) => (
-                    <li key={book.id} className="flex items-center gap-3 p-2 hover:bg-gray-50">
+                    <li
+                      key={book.id}
+                      className="flex items-start gap-3 p-2 hover:bg-gray-50"
+                      // Hover opens the panel. The content renders in a portal, so leaving the
+                      // row must be delayed: otherwise moving the pointer into the panel closes
+                      // it before it can be read (or its links clicked).
+                      onMouseEnter={() => {
+                        if (hoverTimer.current) clearTimeout(hoverTimer.current);
+                        setHovered(book.id);
+                      }}
+                      onMouseLeave={() => {
+                        hoverTimer.current = setTimeout(() => {
+                          setHovered((current) => (current === book.id ? '' : current));
+                        }, 150);
+                      }}
+                    >
                       <input
                         type="checkbox"
-                        className="h-4 w-4 shrink-0 accent-brand"
+                        className="mt-4 h-4 w-4 shrink-0 accent-brand"
                         aria-label={`اختيار ${book.publisher_ar || book.title_ar}`}
                         checked={chosen.has(book.id)}
                         onChange={() => toggle(group.key, book.id)}
@@ -225,33 +273,55 @@ export default function WorksAdmin() {
                       <BookCover
                         src={book.cover_image}
                         alt={book.title_ar}
-                        className="h-11 w-8 shrink-0 overflow-hidden rounded"
+                        className="h-16 w-11 shrink-0 overflow-hidden rounded border border-line/60"
                       />
-                      <label className="min-w-0 flex-1 cursor-pointer" dir="auto">
-                        <span className="block truncate text-sm font-semibold text-ink">
-                          {book.publisher_ar || 'بدون ناشر'}
+                      <label className="min-w-0 flex-1 cursor-pointer">
+                        {/* Publisher alone cannot tell two editions apart — same publisher
+                            ships different titles. The title is the identifying line. */}
+                        <span dir="auto" className="block text-sm font-semibold leading-snug text-ink">
+                          {book.title_ar}
                         </span>
-                        <span className="block truncate text-xs text-soft">
-                          {book.pages ? `${book.pages} صفحة · ` : ''}
-                          {formatPrice(book.price)}
-                          {isSoldOut(book) ? ' · نفدت' : ''}
-                          {book.work_id ? ' · مرتبطة' : ''}
+                        <span dir="auto" className="mt-0.5 block text-xs text-soft">
+                          {book.publisher_ar || 'بدون ناشر'}
+                          {book.author_ar ? ` · ${book.author_ar}` : ''}
+                        </span>
+                        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-soft">
+                          <b className="tabular-nums text-brand">{formatPrice(book.price)}</b>
+                          {book.pages ? <span>{book.pages} صفحة</span> : null}
+                          {book.size_ar ? <span>{book.size_ar}</span> : null}
+                          {book.binding_ar ? <span>{book.binding_ar}</span> : null}
+                          {book.edition_ar ? <span>طبعة {book.edition_ar}</span> : null}
+                          {isSoldOut(book) ? <span className="font-semibold text-danger">نفدت</span> : null}
+                          {book.work_id ? <span className="font-semibold text-brand">مرتبطة</span> : null}
                         </span>
                       </label>
 
-                      {/* The row only shows publisher/pages/price; deciding whether two rows
-                          are one work needs the author and the full title. */}
-                      <Popover>
+                      <Popover
+                        open={hovered === book.id}
+                        onOpenChange={(next) => setHovered(next ? book.id : '')}
+                      >
                         <PopoverTrigger asChild>
                           <button
                             type="button"
-                            aria-label={`تفاصيل ${book.publisher_ar || book.title_ar}`}
+                            aria-label={`تفاصيل ${book.title_ar}`}
                             className="grid size-7 shrink-0 place-items-center rounded-full text-soft transition hover:bg-brand-pale hover:text-brand"
                           >
                             <IconInfo width={16} height={16} />
                           </button>
                         </PopoverTrigger>
-                        <PopoverContent align="end" className="w-auto p-3">
+                        <PopoverContent
+                          align="end"
+                          className="w-auto p-3"
+                          onMouseEnter={() => {
+                            if (hoverTimer.current) clearTimeout(hoverTimer.current);
+                            setHovered(book.id);
+                          }}
+                          onMouseLeave={() => {
+                            hoverTimer.current = setTimeout(() => {
+                              setHovered((current) => (current === book.id ? '' : current));
+                            }, 150);
+                          }}
+                        >
                           <BookDetails book={book} />
                         </PopoverContent>
                       </Popover>
