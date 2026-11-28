@@ -1,6 +1,6 @@
 import { memo } from 'react';
 import { Link } from 'react-router-dom';
-import { formatPrice, isSoldOut } from '../lib/format';
+import { formatPrice, isSoldOut, editionLabel } from '../lib/format';
 import { useCart } from '../context/CartContext';
 import { useToast } from './Toast';
 import { useSiteContact } from '../hooks/useSiteContact';
@@ -10,7 +10,7 @@ import BookCover from './BookCover';
 import PackCover from './PackCover';
 import { Button } from '@/components/ui/button';
 
-function ProductCard({ book, sizes }) {
+function ProductCard({ book, sizes, editionCount }) {
   const { add } = useCart();
   const { show } = useToast();
   const { whatsapp: waNumber } = useSiteContact();
@@ -51,6 +51,15 @@ function ProductCard({ book, sizes }) {
         {soldOut && (
           <span className="absolute inset-x-0 bottom-0 bg-black/70 py-1.5 text-center text-xs font-semibold text-white">
             نفدت الكمية
+          </span>
+        )}
+        {editionCount > 1 && (
+          <span
+            className={`absolute start-2 rounded-md bg-white/95 px-2 py-0.5 text-xs font-bold text-ink shadow-sm ring-1 ring-black/5 ${
+              soldOut ? 'bottom-9' : 'bottom-2'
+            }`}
+          >
+            {editionLabel(editionCount)}
           </span>
         )}
       </Link>

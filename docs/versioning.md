@@ -81,6 +81,7 @@ as the version bump — `changelog.test.js` fails if `APP_VERSION` has no entry.
 
 | Version | Date | Summary |
 | --- | --- | --- |
+| `1.4.0` | 2026-11-27 | Linked editions («الطبعات»): `book_works` + `books.work_id` group the existing rows that are the same work from different publishers; a compact switcher above the price on the book page, a «N طبعات» card badge backed by the additive `work_edition_counts()` RPC, a «الطبعات» section in the book form, and a suggested-groups admin page that links a whole group at once. Each edition keeps its own URL, price, stock and gallery; un-migrated databases degrade to no badge/no strip instead of breaking the catalogue |
 | `1.3.9` | 2026-11-28 | Admin «استهلاك Cloudflare» section: 30-day Worker/R2 analytics from a read-only token, cost estimate, quota alerts, and edge caching |
 | `1.3.8` | 2026-11-27 | Storefront payload and render optimizations: card-only book columns, gallery images fetched on the detail page only, cached categories/bundles, grid-aware `sizes`, memoized Arabic search tokens, debounced catalog URL writes, and duplicate-fetch fixes |
 | `1.3.7` | 2026-11-27 | Admin attention zone regrouped into four compact cards and recent orders into a three-row preview, both with paginated dialogs; books/orders/stock/cover lists now fetch one server-side page instead of the whole table; storefront critical JS cut by ~90 kB gzip, shell renders during identity load, product-aware WhatsApp enquiries, real 404s, durable receipt |

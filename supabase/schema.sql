@@ -3,6 +3,15 @@
 --  Run this in: Supabase Dashboard → SQL Editor → New query → Run
 -- ============================================================
 
+-- ---------- Works (linked editions, 1.4.0) ----------
+-- Declared before `books` because books.work_id references it.
+create table if not exists public.book_works (
+  id uuid primary key default gen_random_uuid(),
+  title_ar text not null check (char_length(trim(title_ar)) between 1 and 300),
+  sort int not null default 0,
+  created_at timestamptz not null default now()
+);
+
 -- ---------- Books ----------
 create table if not exists public.books (
   id uuid primary key default gen_random_uuid(),
@@ -22,6 +31,7 @@ create table if not exists public.books (
   edition_ar text,
   isbn text,
   cover_image text,
+  work_id uuid references public.book_works(id) on delete set null,
   is_new boolean not null default false,
   is_featured boolean not null default false,
   is_out_of_stock boolean not null default false,
@@ -409,6 +419,44 @@ on conflict (slug) do nothing;
 -- direct misuse via auth.uid() check inside the function.
 -- decrement_stock() canonical hardened body lives in backlog 09;
 -- applied live via migration (qty-validated, SECURITY DEFINER, anon+authenticated EXECUTE).
+
+-- ============================================================
+--  Linked editions (1.4.0): book_works + books.work_id
+--  Live migration: 20261127120000_book_works.sql
+--  (the table itself is declared above, before `books`)
+-- ============================================================
+create index if not exists books_work_id_idx on public.books (work_id);
+
+alter table public.book_works enable row level security;
+
+create policy "book_works_public_read"
+  on public.book_works for select
+  using (true);
+
+create policy "book_works_admin_write"
+  on public.book_works for all
+  using (public.is_admin())
+  with check (public.is_admin());
+
+grant select on public.book_works to anon, authenticated;
+grant insert, update, delete on public.book_works to authenticated;
+
+-- Edition counts for the catalogue badge (one row per work, not one per book).
+create or replace function public.work_edition_counts()
+returns table (work_id uuid, edition_count int)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  select b.work_id, count(*)::int
+    from public.books b
+   where b.is_active
+     and b.work_id is not null
+   group by b.work_id;
+$$;
+revoke all on function public.work_edition_counts() from public;
+grant execute on function public.work_edition_counts() to anon, authenticated;
 
 -- ============================================================
 --  Multi-category books (1.3.5): books.categories text[]

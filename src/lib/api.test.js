@@ -78,6 +78,8 @@ const {
   getCategories,
   getHiddenEditionSpecs,
   getRelatedBooks,
+  getWorkEditionCounts,
+  getWorkEditions,
   invalidate,
 } = await import('./api');
 
@@ -343,5 +345,83 @@ describe('createOrder (live, server-priced RPC)', () => {
   it('maps bad phone to the MA hint', async () => {
     mockRpc(null, { message: 'bad phone' });
     await expect(createOrder(payload)).rejects.toThrow('مغربي');
+  });
+});
+
+describe('getBooks without the works migration', () => {
+  it('retries without work_id instead of failing the catalogue', async () => {
+    // Simulate a database where the column does not exist yet: the first select errors,
+    // the retry must succeed and still return books.
+    const realFrom = mockClient.from;
+    let selectCount = 0;
+    mockClient.from = (table) => {
+      const b = realFrom(table);
+      if (table !== 'books') return b;
+      const realSelect = b.select;
+      b.select = (fields) => {
+        selectCount += 1;
+        if (String(fields).includes('work_id')) {
+          return {
+            eq: () => ({
+              order: () => ({
+                limit: () =>
+                  Promise.resolve({ data: null, error: { message: 'column books.work_id does not exist' } }),
+              }),
+            }),
+          };
+        }
+        return realSelect.call(b, fields);
+      };
+      return b;
+    };
+    try {
+      const books = await getBooks();
+      expect(books.length).toBeGreaterThan(0);
+      expect(selectCount).toBeGreaterThan(1);
+    } finally {
+      mockClient.from = realFrom;
+    }
+  });
+});
+
+describe('getWorkEditions (live)', () => {
+  it('returns no editions and no request for a book with no work', async () => {
+    const editions = await getWorkEditions(null);
+    expect(editions).toEqual([]);
+    expect(state.calls.filter(([t]) => t === 'books')).toHaveLength(0);
+  });
+
+  it('reads one work, active only, cheapest first', async () => {
+    await getWorkEditions('w1');
+    expect(callsFor('books', 'eq')).toContainEqual(['work_id', 'w1']);
+    expect(callsFor('books', 'eq')).toContainEqual(['is_active', true]);
+    expect(callsFor('books', 'order')).toContainEqual(['price', { ascending: true }]);
+  });
+
+  it('caches per work so switching editions does not refetch', async () => {
+    await getWorkEditions('w2');
+    const before = state.calls.filter(([t]) => t === 'books').length;
+    await getWorkEditions('w2');
+    expect(state.calls.filter(([t]) => t === 'books')).toHaveLength(before);
+  });
+});
+
+describe('getWorkEditionCounts (live)', () => {
+  const setRpc = (data, error = null) => {
+    mockClient.rpc = (...a) => {
+      state.calls.push(['rpc', 'rpc', a]);
+      return Promise.resolve({ data, error });
+    };
+  };
+
+  it('returns a work_id → count map', async () => {
+    setRpc([{ work_id: 'w1', edition_count: 3 }]);
+    const counts = await getWorkEditionCounts();
+    expect(counts.w1).toBe(3);
+  });
+
+  it('degrades to an empty map when the RPC is missing (un-migrated DB)', async () => {
+    setRpc(null, { message: 'function does not exist' });
+    await expect(getWorkEditionCounts()).resolves.toEqual({});
   });
 });

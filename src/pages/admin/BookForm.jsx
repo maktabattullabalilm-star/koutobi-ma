@@ -4,9 +4,12 @@ import { useAuth } from '../../context/AuthContext';
 import {
   adminCreateBook,
   adminCreateBookImage,
+  adminCreateWork,
   adminDeleteBookImage,
   adminGetBookImages,
   adminGetBooks,
+  adminLinkBooks,
+  adminUnlinkBook,
   adminUpdateBook,
   adminUpdateBookImage,
   deleteR2Object,
@@ -38,6 +41,8 @@ import {
   IconTrash,
 } from '../../components/icons';
 import PageHeader from '../../components/admin/PageHeader';
+import BookCover from '../../components/BookCover';
+import BookSearchPicker from '../../components/admin/BookSearchPicker';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -62,6 +67,7 @@ const EMPTY = {
   edition_ar: '',
   isbn: '',
   cover_image: '',
+  work_id: null,
   show_quantity: 'inherit',
   is_new: true,
   is_featured: false,
@@ -72,6 +78,7 @@ const FORM_TABS = [
   { id: 'sec-info', label: 'المعلومات' },
   { id: 'sec-edition', label: 'بيانات الطبعة' },
   { id: 'sec-gallery', label: 'الصور' },
+  { id: 'sec-works', label: 'الطبعات' },
   { id: 'sec-status', label: 'النشر' },
 ];
 
@@ -113,6 +120,12 @@ export default function BookForm() {
   const [sizeOpts, setSizeOpts] = useState([]);
   const [authors, setAuthors] = useState([]);
   const [publishers, setPublishers] = useState([]);
+  // Linked editions. `allBooks` is the bounded catalogue the picker searches; editions are
+  // the siblings currently sharing this book's work.
+  const [allBooks, setAllBooks] = useState([]);
+  const [editions, setEditions] = useState([]);
+  const [workTitle, setWorkTitle] = useState('');
+  const [workBusy, setWorkBusy] = useState(false);
 
   // Depth-first category list with indentation — works for any tree depth.
   const catOptions = useMemo(() => {
@@ -163,6 +176,7 @@ export default function BookForm() {
     }
     Promise.all([adminGetBooks(), adminGetBookImages(id)])
       .then(([list, imgs]) => {
+        setAllBooks(list || []);
         const b = list.find((x) => x.id === id);
         if (!b) {
           show('الكتاب غير موجود', 'error');
@@ -185,12 +199,66 @@ export default function BookForm() {
         });
         const rows = imgs || [];
         resetGallery(rows);
+        if (b.work_id) {
+          setWorkTitle(b.title_ar || '');
+          setEditions((list || []).filter((x) => x.work_id === b.work_id && x.id !== b.id));
+        }
       })
       .catch((e) => show(e.message, 'error'))
       .finally(() => setLoading(false));
   }, [id, isEdit, navigate, resetGallery, show]);
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  // ---- Linked editions ----------------------------------------------------
+  // Linking writes immediately rather than waiting for Save: it is a relationship between
+  // existing rows, not a field of this book, and a new book must be saved before it has an id.
+  const linkEdition = async (otherId) => {
+    if (!id) {
+      show('احفظ الكتاب أولاً ثم اربط طبعاته', 'error');
+      return;
+    }
+    setWorkBusy(true);
+    try {
+      let workId = form.work_id;
+      if (!workId) {
+        const work = await adminCreateWork(form.title_ar || 'مجموعة طبعات');
+        workId = work.id;
+        await adminLinkBooks(workId, [id]);
+        setForm((f) => ({ ...f, work_id: workId }));
+        setWorkTitle(work.title_ar);
+      }
+      await adminLinkBooks(workId, [otherId]);
+      const rows = (await adminGetBooks()) || [];
+      setAllBooks(rows);
+      setEditions(rows.filter((b) => b.work_id === workId && b.id !== id));
+      show('تم ربط الطبعة ✓');
+    } catch (err) {
+      show(err.message, 'error');
+    } finally {
+      setWorkBusy(false);
+    }
+  };
+
+  const unlinkEdition = async (otherId) => {
+    setWorkBusy(true);
+    try {
+      await adminUnlinkBook(otherId);
+      // Unlinking may dissolve the work (fewer than two members left).
+      const rows = (await adminGetBooks()) || [];
+      setAllBooks(rows);
+      const stillLinked = rows.filter((b) => b.id === id)[0];
+      const workId = stillLinked?.work_id || null;
+      setForm((f) => ({ ...f, work_id: workId }));
+      if (!workId) setWorkTitle('');
+      setEditions(rows.filter((b) => b.work_id === workId && b.id !== id));
+      show('تم فصل الطبعة ✓');
+    } catch (err) {
+      show(err.message, 'error');
+    } finally {
+      setWorkBusy(false);
+    }
+  };
 
   const save = async (e) => {
     e.preventDefault();
@@ -244,11 +312,15 @@ export default function BookForm() {
       const primary = finalImages.find((i) => i.is_primary) || null;
 
       // 2. Save the book (primary URL mirrored into legacy cover_image).
+      // `work_id` is deliberately NOT part of the payload: editions are linked and unlinked
+      // from the «الطبعات» section, which writes immediately. Sending the form's copy would
+      // overwrite a newer link (or clear it, if the form was opened before a link was made).
       const {
         id: _id,
         created_at: _createdAt,
         updated_at: _updatedAt,
         categories: _categories,
+        work_id: _workId,
         ...editableForm
       } = form;
       const categories = Array.from(
@@ -788,6 +860,94 @@ export default function BookForm() {
               </div>
             </details>
           </div>
+        </section>
+
+        {/* قسم الطبعات المرتبطة */}
+        <section id="sec-works" className="card scroll-mt-24 border border-line/70 p-5">
+          <div className="mb-1 flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand-light text-brand">
+              <IconLayers width={15} height={15} />
+            </span>
+            <h2 className="font-bold text-ink">الطبعات المرتبطة</h2>
+            {workTitle && (
+              <span
+                dir="auto"
+                className="rounded-full bg-brand-pale px-2 py-0.5 text-xs font-bold text-brand"
+              >
+                {workTitle}
+              </span>
+            )}
+          </div>
+          <p className="mb-4 text-sm text-soft">
+            اربط الطبعات الأخرى من نفس الكتاب حتى يتنقّل العميل بينها من صفحة الكتاب. لا يتغيّر سعر ولا مخزون
+            أي طبعة — العلاقة فقط.
+          </p>
+
+          {!id && (
+            <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">
+              احفظ الكتاب أولاً، ثم عد إلى هذا القسم لربط طبعاته.
+            </p>
+          )}
+
+          {id && (
+            <>
+              {editions.length > 0 ? (
+                <ul className="mb-4 space-y-2">
+                  {editions.map((b) => (
+                    <li
+                      key={b.id}
+                      className="flex items-center gap-3 rounded-md border border-line bg-white p-2"
+                    >
+                      <BookCover
+                        src={b.cover_image}
+                        alt={b.title_ar}
+                        className="h-12 w-9 shrink-0 overflow-hidden rounded"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p dir="auto" className="truncate text-sm font-semibold text-ink">
+                          {b.publisher_ar || b.edition_ar || b.title_ar}
+                        </p>
+                        <p className="truncate text-xs text-soft">
+                          {b.pages ? `${b.pages} صفحة · ` : ''}
+                          {b.price != null ? `${b.price} درهم` : ''}
+                        </p>
+                      </div>
+                      <Link
+                        to={`/admin/books/${b.id}/edit`}
+                        className="text-xs font-semibold text-brand hover:underline"
+                      >
+                        تعديل
+                      </Link>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="text-danger hover:text-danger"
+                        aria-label={`فصل ${b.title_ar}`}
+                        disabled={workBusy}
+                        onClick={() => unlinkEdition(b.id)}
+                      >
+                        <IconTrash width={15} height={15} />
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mb-4 rounded-lg bg-gray-50 px-3 py-2 text-sm text-soft">
+                  لا توجد طبعات مرتبطة بعد. ابحث عن طبعة أخرى وأضفها.
+                </p>
+              )}
+
+              <BookSearchPicker
+                books={allBooks}
+                excludeIds={[id, ...editions.map((b) => b.id)]}
+                onPick={linkEdition}
+                disabled={workBusy}
+                inputLabel="ابحث عن طبعة أخرى من نفس الكتاب"
+                emptyLabel="لا توجد كتب مطابقة."
+              />
+            </>
+          )}
         </section>
 
         {/* قسم الحالة */}

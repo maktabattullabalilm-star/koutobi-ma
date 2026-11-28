@@ -47,6 +47,7 @@ const { state } = vi.hoisted(() => ({
 }));
 
 vi.mock('../hooks/useCatalog', () => ({
+  useWorkEditionCounts: () => ({}),
   useBooks: () => ({ books: state.books, loading: false, error: '' }),
   useBundles: () => ({ bundles: state.bundles, loading: false, error: '' }),
   useCategories: () => ({ categories: state.categories, loading: false, error: '' }),

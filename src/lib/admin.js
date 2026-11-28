@@ -52,3 +52,11 @@ export {
   getAppSetting,
 } from './admin/stock';
 export { adminGetOrderCounts, adminGetOrders, adminStats, adminUpdateOrderStatus } from './admin/orders';
+export {
+  adminCreateWork,
+  adminDeleteWork,
+  adminGetWorks,
+  adminLinkBooks,
+  adminSuggestWorkGroups,
+  adminUnlinkBook,
+} from './admin/works';

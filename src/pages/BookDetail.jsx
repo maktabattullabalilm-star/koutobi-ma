@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { getHiddenEditionSpecs, getRelatedBooks, getShowQtyDefault } from '../lib/api';
-import { useBook } from '../hooks/useCatalog';
+import { useBook, useWorkEditions, useWorkEditionCounts } from '../hooks/useCatalog';
 import { useHead } from '../hooks/useHead';
 import { formatPrice, isSoldOut } from '../lib/format';
 import { LOW_STOCK_AT } from '../lib/constants';
@@ -9,6 +9,7 @@ import { useCart } from '../context/CartContext';
 import { useToast } from '../components/Toast';
 import ProductCard from '../components/ProductCard';
 import BookCover from '../components/BookCover';
+import WorkEditions from '../components/WorkEditions';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { IconBook, IconCart, IconHeadset } from '../components/icons';
@@ -31,6 +32,10 @@ function Spec({ label, value }) {
 export default function BookDetail() {
   const { id } = useParams();
   const { book, loading, error: bookError } = useBook(id);
+  // Editions of the same work. No work_id → the hook stays disabled, so a standalone book
+  // issues no extra request. A failure (un-migrated DB) degrades to "no editions".
+  const { editions } = useWorkEditions(book?.work_id);
+  const editionCounts = useWorkEditionCounts();
   useHead({
     title: book?.title_ar,
     description: book ? `${book.title_ar}${book.author_ar ? ` — ${book.author_ar}` : ''}` : undefined,
@@ -233,6 +238,9 @@ export default function BookDetail() {
             </p>
           )}
 
+          {/* editions of the same work — above the price, so alternatives are seen before deciding */}
+          <WorkEditions editions={editions} currentId={book.id} />
+
           {/* price */}
           <Card className="mt-5 flex-row items-center gap-3 border-line/70 bg-gray-50 p-4">
             <span className="text-2xl font-bold tabular-nums text-brand">{formatPrice(book.price)}</span>
@@ -366,7 +374,7 @@ export default function BookDetail() {
           </h2>
           <div className={booksGridClass(booksPerRow)}>
             {related.map((b) => (
-              <ProductCard key={b.id} book={b} sizes={gridSizes} />
+              <ProductCard key={b.id} book={b} sizes={gridSizes} editionCount={editionCounts[b.work_id]} />
             ))}
           </div>
         </section>

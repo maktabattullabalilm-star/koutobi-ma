@@ -11,6 +11,7 @@ const books = Array.from({ length: 50 }, (_, index) => ({
 }));
 
 vi.mock('../hooks/useCatalog', () => ({
+  useWorkEditionCounts: () => ({}),
   useBooks: () => ({ books, loading: false, error: '' }),
   useBundles: () => ({ bundles: [], loading: false, error: '' }),
   useCategories: () => ({ categories: [], loading: false, error: '' }),

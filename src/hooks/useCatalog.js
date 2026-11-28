@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getBook, getBooks, getBundles, getCategories } from '../lib/api';
+import {
+  getBook,
+  getBooks,
+  getBundles,
+  getCategories,
+  getWorkEditionCounts,
+  getWorkEditions,
+} from '../lib/api';
 
 /**
  * Shared storefront data hooks (backlog 21). One loading/error shape
@@ -62,4 +69,18 @@ export function useBundles() {
 export function useCategories() {
   const { data, error, loading, reload } = useAsync(getCategories, []);
   return { categories: data || [], error, loading, reload };
+}
+
+/** Sibling editions of a work. `enabled` off for a book with no work → no request at all. */
+export function useWorkEditions(workId) {
+  const { data, error, loading } = useAsync(getWorkEditions, [workId], {
+    enabled: Boolean(workId),
+  });
+  return { editions: data || [], error, loading };
+}
+
+/** Map<work_id, count> for the catalogue badge. Never throws — {} when un-migrated. */
+export function useWorkEditionCounts() {
+  const { data } = useAsync(getWorkEditionCounts, []);
+  return data || {};
 }

@@ -57,7 +57,24 @@ const TTL_BUNDLES = 5 * 60 * 1000;
 
 /** Fields a product card needs — `description_ar` alone is ~1 KB per row. */
 const BOOK_CARD_FIELDS =
-  'id, title_ar, subtitle_ar, author_ar, category, categories, publisher_ar, price, old_price, cover_image, stock_qty, is_out_of_stock, is_new, is_featured, created_at, updated_at';
+  'id, title_ar, subtitle_ar, author_ar, category, categories, publisher_ar, work_id, price, old_price, cover_image, stock_qty, is_out_of_stock, is_new, is_featured, created_at, updated_at';
+
+/** The edition strip also shows the page count, which cards never render. */
+const EDITION_FIELDS = `${BOOK_CARD_FIELDS}, pages, edition_ar`;
+
+/**
+ * The catalogue must survive a database that has not run the works migration yet — the
+ * client DB is applied by hand, so `work_id` may not exist for a while. Remembering the
+ * miss avoids re-running a doomed query on every catalog load.
+ */
+let workColumnMissing = false;
+function stripWorkColumn(fields) {
+  return fields
+    .split(',')
+    .map((f) => f.trim())
+    .filter((f) => f && f !== 'work_id')
+    .join(', ');
+}
 
 // ---------- Catalog (customer side) ----------
 
@@ -132,22 +149,28 @@ async function readBooks({ category, categories, q, limit, withImages }) {
   const sb = supabase;
   if (!sb) throw new Error(NOT_CONFIGURED);
 
-  let query = sb
-    .from('books')
-    .select(BOOK_CARD_FIELDS)
-    .eq('is_active', true)
-    .order('created_at', { ascending: false });
+  const build = (fields) => {
+    let query = sb
+      .from('books')
+      .select(fields)
+      .eq('is_active', true)
+      .order('created_at', { ascending: false });
+    const scope = Array.isArray(categories) ? categories.filter(Boolean) : [];
+    if (scope.length) query = query.overlaps('categories', scope);
+    else if (category && category !== 'all') query = query.contains('categories', [category]);
+    if (q && q.trim()) {
+      const needle = q.trim().replace(/[%_,]/g, '');
+      query = query.or(`title_ar.ilike.%${needle}%,author_ar.ilike.%${needle}%`);
+    }
+    return query.limit(limit || CATALOG_FETCH_LIMIT);
+  };
 
-  const scope = Array.isArray(categories) ? categories.filter(Boolean) : [];
-  if (scope.length) query = query.overlaps('categories', scope);
-  else if (category && category !== 'all') query = query.contains('categories', [category]);
-  if (q && q.trim()) {
-    const needle = q.trim().replace(/[%_,]/g, '');
-    query = query.or(`title_ar.ilike.%${needle}%,author_ar.ilike.%${needle}%`);
+  let { data, error } = await build(workColumnMissing ? stripWorkColumn(BOOK_CARD_FIELDS) : BOOK_CARD_FIELDS);
+  // A database without the works migration: retry once without work_id and remember it.
+  if (error && /work_id/.test(error.message)) {
+    workColumnMissing = true;
+    ({ data, error } = await build(stripWorkColumn(BOOK_CARD_FIELDS)));
   }
-  query = query.limit(limit || CATALOG_FETCH_LIMIT);
-
-  const { data, error } = await query;
   if (error) throw new Error(error.message);
   const rows = (data || []).map(normalizeBook);
   // Gallery rows are only read on the book page — never pay for them on a list.
@@ -297,6 +320,45 @@ export async function getHiddenEditionSpecs() {
   } catch (error) {
     throw asFetchError(error);
   }
+}
+
+/**
+ * Sibling editions of a work, cheapest first so the strip doubles as a price comparison.
+ * Cached: switching between editions of the same work reuses one read instead of refetching.
+ * A missing work column/RPC (an un-migrated DB) must never break the book page, so callers
+ * treat a failure as "no editions".
+ */
+const TTL_EDITIONS = 60 * 1000;
+
+export function getWorkEditions(workId) {
+  if (!workId) return Promise.resolve([]);
+  return cached(`editions:${workId}`, TTL_EDITIONS, async () => {
+    const sb = supabase;
+    if (!sb) throw new DataError('fetch');
+    const { data, error } = await sb
+      .from('books')
+      .select(EDITION_FIELDS)
+      .eq('work_id', workId)
+      .eq('is_active', true)
+      .order('price', { ascending: true });
+    if (error) throw error;
+    return (data || []).map(normalizeBook);
+  });
+}
+
+/** One row per work → Map<work_id, count>, for the «N طبعات» badge. Never throws. */
+export function getWorkEditionCounts() {
+  return cached('edition-counts', TTL_CATEGORIES, async () => {
+    const sb = supabase;
+    if (!sb) return {};
+    try {
+      const { data, error } = await sb.rpc('work_edition_counts');
+      if (error) return {};
+      return Object.fromEntries((data || []).map((row) => [row.work_id, row.edition_count]));
+    } catch {
+      return {};
+    }
+  });
 }
 
 export async function getRelatedBooks(book, limit = 4) {

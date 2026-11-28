@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { useBooks, useBundles, useCategories } from '../hooks/useCatalog';
+import { useBooks, useBundles, useCategories, useWorkEditionCounts } from '../hooks/useCatalog';
 import { useHead } from '../hooks/useHead';
 import { generalInquiryLink } from '../lib/whatsapp';
 import { useSiteContact } from '../hooks/useSiteContact';
@@ -74,6 +74,7 @@ export default function Home() {
   const { books, error: booksError } = useBooks();
   const { bundles } = useBundles();
   const { categories: rawCategories, error: catsError } = useCategories();
+  const editionCounts = useWorkEditionCounts();
   const categories = useMemo(() => rawCategories.filter((c) => (c.depth || 0) === 0), [rawCategories]);
   const error = booksError || catsError;
 
@@ -182,7 +183,7 @@ export default function Home() {
             </div>
             <div className={gridClass}>
               {newest.map((b) => (
-                <ProductCard key={b.id} book={b} sizes={gridSizes} />
+                <ProductCard key={b.id} book={b} sizes={gridSizes} editionCount={editionCounts[b.work_id]} />
               ))}
             </div>
           </div>
@@ -207,7 +208,7 @@ export default function Home() {
           </div>
           <div className={gridClass}>
             {featured.map((b) => (
-              <ProductCard key={b.id} book={b} sizes={gridSizes} />
+              <ProductCard key={b.id} book={b} sizes={gridSizes} editionCount={editionCounts[b.work_id]} />
             ))}
           </div>
         </section>

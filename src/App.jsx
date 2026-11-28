@@ -34,6 +34,7 @@ const StockAdmin = lazy(() => import('./pages/admin/StockAdmin'));
 const OffersAdmin = lazy(() => import('./pages/admin/OffersAdmin'));
 const Changelog = lazy(() => import('./pages/admin/Changelog'));
 const CoversAdmin = lazy(() => import('./pages/admin/CoversAdmin'));
+const WorksAdmin = lazy(() => import('./pages/admin/WorksAdmin'));
 const CloudflareUsage = lazy(() => import('./pages/admin/CloudflareUsage'));
 
 function RouteFallback() {
@@ -101,6 +102,7 @@ export default function App() {
               <Route path="stock" element={<StockAdmin />} />
               <Route path="offers" element={<OffersAdmin />} />
               <Route path="covers" element={<CoversAdmin />} />
+              <Route path="works" element={<WorksAdmin />} />
               <Route path="cloudflare" element={<CloudflareUsage />} />
               <Route path="changelog" element={<Changelog />} />
             </Route>

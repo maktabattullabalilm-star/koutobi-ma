@@ -25,6 +25,18 @@ export function formatDate(iso) {
   return new Intl.DateTimeFormat(LOCALE, { dateStyle: 'medium', timeStyle: 'short' }).format(d);
 }
 
+/**
+ * Arabic count for «طبعة». The dual form is a real word, not a suffix — «2 طبعتان» or
+ * «2 طبعات» both read wrong, so 1 and 2 get their own labels.
+ */
+export function editionLabel(n) {
+  const count = Number(n) || 0;
+  if (count <= 1) return 'طبعة واحدة';
+  if (count === 2) return 'طبعتان';
+  if (count <= 10) return `${count} طبعات`;
+  return `${count} طبعة`;
+}
+
 export function isImagePath(v) {
   return Boolean(v && (v.startsWith('http') || v.startsWith('/')));
 }

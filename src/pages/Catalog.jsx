@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useBooks, useBundles, useCategories } from '../hooks/useCatalog';
+import { useBooks, useBundles, useCategories, useWorkEditionCounts } from '../hooks/useCatalog';
 import { useHead } from '../hooks/useHead';
 import { categoryPath, categoryScopeNames } from '../lib/catalog';
 import { filterBundles } from '../lib/bundles';
@@ -59,6 +59,7 @@ export default function Catalog() {
   const booksPerRow = useBooksPerRow();
   const gridSizes = booksGridSizes(booksPerRow);
   const { categories, error: catsError, loading: catsLoading } = useCategories();
+  const editionCounts = useWorkEditionCounts();
   const roots = useMemo(() => categories.filter((c) => (c.depth || 0) === 0), [categories]);
   const selected = useMemo(() => categories.find((c) => c.name === category), [categories, category]);
   const trail = useMemo(() => categoryPath(categories, category), [categories, category]);
@@ -421,7 +422,7 @@ export default function Catalog() {
       ) : (
         <div className={booksGridClass(booksPerRow)}>
           {visibleBooks.map((b) => (
-            <ProductCard key={b.id} book={b} sizes={gridSizes} />
+            <ProductCard key={b.id} book={b} sizes={gridSizes} editionCount={editionCounts[b.work_id]} />
           ))}
         </div>
       )}

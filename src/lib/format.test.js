@@ -1,5 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { formatDate, formatPrice, isImagePath, isSoldOut, normalizeBook } from './format';
+import { editionLabel, formatDate, formatPrice, isImagePath, isSoldOut, normalizeBook } from './format';
+
+describe('editionLabel', () => {
+  it('uses the Arabic dual form for two', () => {
+    expect(editionLabel(2)).toBe('طبعتان');
+  });
+
+  it('counts 3-10 as a plural', () => {
+    expect(editionLabel(3)).toBe('3 طبعات');
+    expect(editionLabel(7)).toBe('7 طبعات');
+  });
+
+  it('returns to the singular above ten', () => {
+    expect(editionLabel(11)).toBe('11 طبعة');
+  });
+
+  it('treats zero and one as a single edition', () => {
+    expect(editionLabel(0)).toBe('طبعة واحدة');
+    expect(editionLabel(1)).toBe('طبعة واحدة');
+  });
+});
 
 describe('formatPrice', () => {
   it('formats a number with the درهم suffix', () => {

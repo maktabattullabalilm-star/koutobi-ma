@@ -113,6 +113,11 @@ your TEST order row must be there, with its items in `order_items`.
 - [ ] `/pages/unknown-slug` shows the 404 page and returns HTTP 404; `/book/unknown-id` still renders a normal page (no false 404 during DB errors)
 - [ ] Admin → «استهلاك Cloudflare» shows 30-day Worker/R2 numbers, quota bars, a cost estimate, and a refresh button; with no token configured it shows setup instructions instead of an error
 - [ ] Orders board shows the TEST order → change its status → confirm it sticks after reload
+- [ ] Admin → «الطبعات» lists suggested groups → tick the members of one → «ربط» → open one of those books in the storefront and confirm the «الطبعات المتوفرة» strip shows the others
+- [ ] Switch editions from the strip → the URL, price, stock and gallery change, and the back button returns to the previous edition
+- [ ] Catalogue cards for a linked book show the «N طبعات» badge; the Network tab shows no extra request per card
+- [ ] A book with no linked editions renders exactly as before (no strip, no badge, no extra request)
+- [ ] In the book form, «الطبعات» → unlink editions until one remains → the strip disappears in the storefront and the work row is gone from Admin → «الطبعات»
 - [ ] Edit a book → «تصنيفات إضافية» → tick a second category → save → the book appears under both categories in the storefront, with the primary on its card
 - [ ] In that same form set عدد الصفحات to a large value (e.g. 500000) → save → reload → it persists
 - [ ] Books table lists the 5 books → edit one (change something small) → check it on the storefront
