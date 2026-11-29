@@ -1,14 +1,13 @@
 {
   "name": "koutobi-ma",
   "private": true,
-  "version": "1.4.4",
+  "version": "1.4.5",
   "type": "module",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "dev": "vite",
-    "dev:api": "netlify dev",
     "build": "vite build",
     "perf:budget": "node scripts/perf-budget.mjs",
     "cf:deploy": "npm run verify && npm run build && wrangler deploy",
@@ -17,9 +16,9 @@
     "test:coverage": "NODE_ENV=test vitest run --coverage",
     "test:watch": "NODE_ENV=test vitest",
     "test:local": "npm test && npm run build",
-    "lint": "eslint src netlify/functions worker",
-    "format": "prettier --write src netlify/functions/_lib worker index.html",
-    "format:check": "prettier --check src netlify/functions/_lib worker index.html",
+    "lint": "eslint src worker vite.worker-api.mjs",
+    "format": "prettier --write src worker vite.worker-api.mjs index.html",
+    "format:check": "prettier --check src worker vite.worker-api.mjs index.html",
     "typecheck": "tsc --noEmit",
     "verify": "npm run check:no-secrets && npm run check:version && npm run format:check && npm run lint && npm run typecheck && npm run test:coverage",
     "check:no-secrets": "bash scripts/check-no-secrets.sh",
@@ -29,8 +28,7 @@
     "client:use": "bash scripts/use-client.sh",
     "client:deploy": "bash scripts/deploy.sh",
     "ship": "bash scripts/ship.sh",
-    "status": "bash scripts/status.sh",
-    "functions:dev": "netlify functions:invoke --name upload-image"
+    "status": "bash scripts/status.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.6",

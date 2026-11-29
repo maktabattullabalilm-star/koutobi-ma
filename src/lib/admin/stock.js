@@ -1,5 +1,6 @@
 import { supabase } from '../supabase';
 import { ADMIN_PAGE_SIZE } from './books';
+import { invalidate } from '../queryCache';
 
 function throwDb(error) {
   throw new Error(error?.message || 'تعذّر تحميل البيانات');
@@ -16,6 +17,10 @@ export async function getAppSetting(key) {
 export async function adminUpdateAppSetting(key, value) {
   const { error } = await supabase.from('app_settings').upsert({ key, value }, { onConflict: 'key' });
   if (error) throwDb(error);
+  // Book-page settings and grid width are cached; drop them so the save is visible at once.
+  invalidate('book-page-settings');
+  invalidate('books-per-row');
+  invalidate('site-contacts');
 }
 
 /** Append-only inventory ledger, visible only to an admin. */

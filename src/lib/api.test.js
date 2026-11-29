@@ -77,6 +77,7 @@ const {
   getBooks,
   getCategories,
   getHiddenEditionSpecs,
+  getBookPageSettings,
   getRelatedBooks,
   getWorkEditionCounts,
   getWorkEditions,
@@ -242,8 +243,37 @@ describe('getHiddenEditionSpecs (live)', () => {
 
   it('returns [] when unset and throws when the read fails', async () => {
     expect(await getHiddenEditionSpecs()).toEqual([]);
+    // The successful read is cached; clear it so the failure path is actually exercised
+    // instead of being masked by the cached result.
+    invalidate('book-page-settings');
     state.tables.app_settings = new Error('db down');
     await expect(getHiddenEditionSpecs()).rejects.toThrow();
+  });
+});
+
+describe('getBookPageSettings (live)', () => {
+  it('reads both settings in one request', async () => {
+    state.tables.app_settings = [
+      { key: 'hidden_edition_specs', value: '["paper","size"]' },
+      { key: 'show_quantity_default', value: 'show' },
+    ];
+    const settings = await getBookPageSettings();
+    expect(settings).toEqual({ showQtyDefault: 'show', hiddenSpecs: ['size', 'paper'] });
+    // One query on app_settings — not two, which is what BookDetail used to do.
+    expect(callsFor('app_settings', 'in')).toHaveLength(1);
+  });
+
+  it('defaults the quantity to hide when the row is absent', async () => {
+    state.tables.app_settings = [];
+    await expect(getBookPageSettings()).resolves.toEqual({ showQtyDefault: 'hide', hiddenSpecs: [] });
+  });
+
+  it('serves the second call from the cache', async () => {
+    state.tables.app_settings = [{ key: 'show_quantity_default', value: 'show' }];
+    await getBookPageSettings();
+    const before = state.calls.length;
+    await getBookPageSettings();
+    expect(state.calls.length).toBe(before);
   });
 });
 

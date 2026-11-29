@@ -2,6 +2,9 @@ import { supabase } from './supabase';
 import { normalizeBook } from './format';
 import { HIDDEN_EDITION_SPECS_KEY, buildCategoryTree, parseHiddenEditionSpecs } from './catalog';
 import { DataError, asFetchError } from './dataError';
+import { cached, dedupe, invalidate } from './queryCache';
+
+export { invalidate };
 
 const NOT_CONFIGURED = 'تعذّر الاتصال بقاعدة البيانات — تحقّق من الإنترنت ثم أعد تحميل الصفحة';
 // Catalog search/sort is client-side (Arabic-aware scoring across books and
@@ -9,51 +12,10 @@ const NOT_CONFIGURED = 'تعذّر الاتصال بقاعدة البيانات 
 // cannot turn into an unbounded download; today's catalogue is far below this.
 const CATALOG_FETCH_LIMIT = 1000;
 
-/**
- * Coalesce identical reads that start in the same tick. Header, Footer and the
- * page hook each ask for categories/bundles on mount; without this they issue
- * the same Supabase queries 3× (6 round-trips for categories alone).
- */
-const inFlight = new Map();
-function dedupe(key, loader) {
-  if (inFlight.has(key)) return inFlight.get(key);
-  const promise = (async () => {
-    try {
-      return await loader();
-    } finally {
-      if (inFlight.get(key) === promise) inFlight.delete(key);
-    }
-  })();
-  inFlight.set(key, promise);
-  return promise;
-}
-
-/**
- * Short-lived cache on top of `dedupe` for data that is identical for everyone
- * and changes only when the admin edits it. Without it every SPA navigation
- * re-downloads categories, bundles and store pages. `invalidate(key)` lets an
- * admin mutation drop an entry immediately.
- */
-const cacheStore = new Map();
-function cached(key, ttlMs, loader) {
-  const hit = cacheStore.get(key);
-  if (hit && Date.now() - hit.at < ttlMs) return hit.promise;
-  const promise = dedupe(key, loader);
-  cacheStore.set(key, { at: Date.now(), promise });
-  // A failed read must never be cached — the next caller retries.
-  promise.catch(() => {
-    if (cacheStore.get(key)?.promise === promise) cacheStore.delete(key);
-  });
-  return promise;
-}
-/** Drop one cached read (or every read whose key starts with `prefix`). */
-export function invalidate(prefix = '') {
-  if (!prefix) cacheStore.clear();
-  else for (const key of [...cacheStore.keys()]) if (key.startsWith(prefix)) cacheStore.delete(key);
-}
-
 const TTL_CATEGORIES = 60 * 1000;
 const TTL_BUNDLES = 5 * 60 * 1000;
+/** Settings shown on a book page change rarely; one read serves many visits. */
+const TTL_SETTINGS = 60 * 1000;
 
 /** Fields a product card needs — `description_ar` alone is ~1 KB per row. */
 const BOOK_CARD_FIELDS =
@@ -305,21 +267,37 @@ async function readCategories() {
   }
 }
 
+/**
+ * The two settings a book page needs, in ONE request.
+ *
+ * BookDetail used to ask for the quantity default and the hidden specs separately — two
+ * app_settings round-trips per book view for two tiny values. Cached because they are
+ * identical for every visitor.
+ */
+export function getBookPageSettings() {
+  return cached('book-page-settings', TTL_SETTINGS, async () => {
+    const sb = supabase;
+    if (!sb) throw new DataError('fetch');
+    try {
+      const { data, error } = await sb
+        .from('app_settings')
+        .select('key,value')
+        .in('key', ['show_quantity_default', HIDDEN_EDITION_SPECS_KEY]);
+      if (error) throw error;
+      const byKey = Object.fromEntries((data || []).map((row) => [row.key, row.value]));
+      return {
+        showQtyDefault: byKey.show_quantity_default === 'show' ? 'show' : 'hide',
+        hiddenSpecs: parseHiddenEditionSpecs(byKey[HIDDEN_EDITION_SPECS_KEY]),
+      };
+    } catch (error) {
+      throw asFetchError(error);
+    }
+  });
+}
+
 /** Public read of the edition specs hidden from the book page. Missing row = none. */
-export async function getHiddenEditionSpecs() {
-  const sb = supabase;
-  if (!sb) throw new DataError('fetch');
-  try {
-    const { data, error } = await sb
-      .from('app_settings')
-      .select('value')
-      .eq('key', HIDDEN_EDITION_SPECS_KEY)
-      .maybeSingle();
-    if (error) throw error;
-    return parseHiddenEditionSpecs(data?.value);
-  } catch (error) {
-    throw asFetchError(error);
-  }
+export function getHiddenEditionSpecs() {
+  return getBookPageSettings().then((settings) => settings.hiddenSpecs);
 }
 
 /**
@@ -375,20 +353,8 @@ export async function getRelatedBooks(book, limit = 4) {
 }
 
 /** Public storefront read of the quantity-visibility default. Missing row = hide. */
-export async function getShowQtyDefault() {
-  const sb = supabase;
-  if (!sb) throw new DataError('fetch');
-  try {
-    const { data, error } = await sb
-      .from('app_settings')
-      .select('value')
-      .eq('key', 'show_quantity_default')
-      .maybeSingle();
-    if (error) throw error;
-    return data?.value === 'show' ? 'show' : 'hide';
-  } catch (error) {
-    throw asFetchError(error);
-  }
+export function getShowQtyDefault() {
+  return getBookPageSettings().then((settings) => settings.showQtyDefault);
 }
 
 // ---------- Orders (cash on delivery) ----------

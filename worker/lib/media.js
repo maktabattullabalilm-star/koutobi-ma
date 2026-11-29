@@ -1,8 +1,6 @@
 /**
  * Shared media validation for the Cloudflare Worker (upload-image + importers).
  * No dependencies — magic-byte sniffing only (never trust client MIME).
- *
- * NOTE: kept in sync with netlify/functions/_lib/media.mjs (same logic, other runtime).
  */
 
 const ALLOWED = new Map([

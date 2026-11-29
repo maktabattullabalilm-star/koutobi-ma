@@ -1,6 +1,4 @@
-# Custom HTTP headers for both hosts (Netlify reads this file from the publish
-# directory; Cloudflare reads it from the static-asset directory).
-# Kept byte-for-byte in sync with the [[headers]] blocks in netlify.toml.
+# Custom HTTP headers served with the static assets by Cloudflare Workers.
 
 # Long-lived immutable caching for hashed build assets
 /assets/*

@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import path from 'path';
 import react from '@vitejs/plugin-react';
-import { localFunctions } from './vite.local-functions.mjs';
+import { localWorkerApi } from './vite.worker-api.mjs';
 
 /**
  * Workbox precaches `/index.html` *together with its response headers*. If the
@@ -30,7 +30,7 @@ const buildStamp = {
 export default defineConfig({
   plugins: [
     react(),
-    localFunctions(), // dev-only: serve Netlify functions under /api/*
+    localWorkerApi(), // dev-only: serve the Worker's /api/* handlers
     buildStamp,
   ],
   resolve: {

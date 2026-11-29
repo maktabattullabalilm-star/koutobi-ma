@@ -4,7 +4,7 @@ import { apiDelete, apiPost } from '../apiClient';
 
 /**
  * Upload a file to R2. Payload contract matches
- * netlify/functions/upload-image.mjs: { file: { name, type, base64 } }.
+ * worker/api/upload-image.js: { file: { name, type, base64 } }.
  * `variants` (optional, 1.3.5): [{ width, type: 'image/webp', base64 }] for the
  * responsive cover sizes; the server derives their keys from the original.
  * Returns { url, key, variants: [{ width, url, key }] }.

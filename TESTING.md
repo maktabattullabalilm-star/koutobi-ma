@@ -114,6 +114,11 @@ your TEST order row must be there, with its items in `order_items`.
 - [ ] Admin → «الاستخدام» shows the Cloudflare section (Worker/R2 numbers, quota bars, cost estimate) and the Supabase section (service requests, DB/Storage/disk, user and record counts); each refreshes independently, and missing tokens show setup instructions instead of errors
 - [ ] Orders board shows the TEST order → change its status → confirm it sticks after reload
 - [ ] Admin → «الطبعات» lists suggested groups → tick the members of one → «ربط» → open one of those books in the storefront and confirm the «الطبعات المتوفرة» strip shows the others
+- [ ] DevTools Network: navigate home → catalog → book → home as an SPA (link clicks, not reloads) — `app_settings`, `storefront_content`, `store_pages`, `categories` and `bundle_offers` are requested **once**, not again on each navigation; only `books` re-fetches
+- [ ] Admin → «محتوى المتجر»: save a section → return to the storefront → the change appears immediately (proves the cache is invalidated on save, not merely expired)
+- [ ] Admin → الإعدادات: change books-per-row → go to the catalogue → the new grid applies without a hard reload
+- [ ] Admin → التصنيفات: add or rename a category → the storefront catalogue chips reflect it
+- [ ] Book page issues one `app_settings?key=in.(…)` request, not two separate settings queries
 - [ ] Catalogue: a row containing one very long title and one short title — every card in that row has the same cover height, price baseline and button row; sold-out and in-stock cards are the same height
 - [ ] Home: the six category tiles are equal height even with a long name like «السيرة والشمائل المحمدية»
 - [ ] Home: feature tiles and testimonial cards are equal height across a row

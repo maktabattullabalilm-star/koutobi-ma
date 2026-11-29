@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { DataError, asFetchError } from './dataError';
 import { IDENTITY_SHAPE } from './identity';
+import { cached, invalidate } from './queryCache';
 
 /**
  * Empty shapes for every editable storefront section.
@@ -89,12 +90,19 @@ export const CONTENT_SHAPES = {
   brand: { ...IDENTITY_SHAPE },
 };
 
+/** Sections change only when an admin saves them; one read serves many visits. */
+const TTL_CONTENT = 5 * 60 * 1000;
+
 /**
  * Live storefront content. Missing rows are hidden — never replaced with
  * bundled copy. A failed read THROWS (backlog 31): the UI shows a reload screen
  * instead of pretending every section is simply hidden.
  */
-export async function getStorefrontContent() {
+export function getStorefrontContent() {
+  return cached('storefront-content', TTL_CONTENT, readStorefrontContent);
+}
+
+async function readStorefrontContent() {
   const sb = supabase;
   if (!sb)
     throw new DataError('fetch', 'تعذّر الاتصال بقاعدة البيانات — تحقّق من الإنترنت ثم أعد تحميل الصفحة');
@@ -131,6 +139,9 @@ export async function adminSaveStorefrontContent(key, content, visible) {
     .from('storefront_content')
     .upsert({ key, content, visible, updated_at: new Date().toISOString() }, { onConflict: 'key' });
   if (error) throw new Error(error.message || 'تعذّر حفظ المحتوى');
+  // Drop the cached copy so the storefront shows the edit immediately instead of
+  // waiting out the TTL. A cache that hides a fresh save is worse than no cache.
+  invalidate('storefront-content');
 }
 
 /**

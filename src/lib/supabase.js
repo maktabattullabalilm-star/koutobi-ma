@@ -15,5 +15,5 @@ export const SUPABASE_ENABLED = Boolean(
 export const supabase = SUPABASE_ENABLED ? createClient(url, anonKey) : null;
 
 export function supabaseErrorHint() {
-  return 'لم تُضبط بيانات Supabase بعد. انسخ ملف .env.example إلى .env وأدخل قيم مشروعك، أو راجع لوحة Netlify لبيئة الإنتاج.';
+  return 'لم تُضبط بيانات Supabase بعد. انسخ ملف .env.example إلى .env وأدخل قيم مشروعك، أو راجع متغيرات بيئة Worker في Cloudflare.';
 }

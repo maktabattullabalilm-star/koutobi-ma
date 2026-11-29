@@ -1,5 +1,9 @@
 import { supabase } from './supabase';
 import { DataError, asFetchError } from './dataError';
+import { cached, invalidate } from './queryCache';
+
+/** Pages change only when an admin edits them; the footer reads them on every page. */
+const TTL_PAGES = 60 * 1000;
 
 export const RESERVED_PAGE_SLUGS = new Set([
   'admin',
@@ -50,7 +54,11 @@ export async function adminGetStorePages() {
   return data || [];
 }
 
-export async function getVisibleStorePages() {
+export function getVisibleStorePages() {
+  return cached('store-pages', TTL_PAGES, readVisibleStorePages);
+}
+
+async function readVisibleStorePages() {
   const sb = supabase;
   if (!sb) throw new DataError('fetch');
   const { data, error } = await sb
@@ -62,7 +70,11 @@ export async function getVisibleStorePages() {
   return data || [];
 }
 
-export async function getStorePage(slug) {
+export function getStorePage(slug) {
+  return cached(`store-page:${normalizePageSlug(slug)}`, TTL_PAGES, () => readStorePage(slug));
+}
+
+async function readStorePage(slug) {
   const sb = supabase;
   if (!sb) throw new DataError('fetch');
   const { data, error } = await sb
@@ -93,10 +105,13 @@ export async function adminSaveStorePage(page) {
     const { id, created_at: _createdAt, ...update } = { ...page, ...payload };
     const { error } = await supabase.from('store_pages').update(update).eq('id', id);
     throwDb(error);
+    // The footer and the page route read these; drop both cached views.
+    invalidate('store-page');
     return { ...page, ...update };
   }
   const { data, error } = await supabase.from('store_pages').insert(payload).select().single();
   throwDb(error);
+  invalidate('store-page');
   return data;
 }
 
@@ -104,4 +119,5 @@ export async function adminDeleteStorePage(page) {
   if (page.is_system) throw new Error('لا يمكن حذف الصفحات الأساسية. يمكنك إخفاؤها بدلاً من ذلك.');
   const { error } = await supabase.from('store_pages').delete().eq('id', page.id);
   throwDb(error);
+  invalidate('store-page');
 }

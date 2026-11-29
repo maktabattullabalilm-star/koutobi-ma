@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fails if tracked files (or dist/) contain secrets or VITE_ leaks in functions.
+# Fails if tracked files (or dist/) contain secrets or VITE_ leaks in Worker code.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -46,9 +46,9 @@ if git grep -n -E "(SUPABASE_ACCESS_TOKEN|CLOUDFLARE_API_TOKEN)[[:space:]]*=[[:s
   exit 1
 fi
 
-# 3. Netlify functions must not reference VITE_ vars (would leak to browser).
-if grep -rn "VITE_" netlify/functions --include='*.mjs' --include='*.js' ; then
-  echo "FAIL: VITE_ reference inside netlify/functions."
+# 3. Worker code must not reference VITE_ vars (server vars come from env).
+if grep -rn "VITE_" worker --include='*.js' --include='*.mjs' ; then
+  echo "FAIL: VITE_ reference inside worker."
   exit 1
 fi
 

@@ -1,5 +1,9 @@
 import { supabase } from './supabase';
 import { DataError, asFetchError } from './dataError';
+import { cached } from './queryCache';
+
+/** Contact numbers and grid width change only when an admin saves them. */
+const TTL_SETTINGS = 5 * 60 * 1000;
 
 export const PHONE_SETTING_KEY = 'phone_number';
 export const WHATSAPP_SETTING_KEY = 'whatsapp_number';
@@ -66,7 +70,11 @@ export function formatPhoneDisplay(value, fallbackDisplay = '') {
  * A failed read THROWS so the UI can show a reload screen instead of silently
  * hiding the contact links as if the store had none.
  */
-export async function getSiteContacts() {
+export function getSiteContacts() {
+  return cached('site-contacts', TTL_SETTINGS, readSiteContacts);
+}
+
+async function readSiteContacts() {
   const sb = supabase;
   if (!sb) throw new DataError('fetch');
   let data;
@@ -93,7 +101,11 @@ export async function getSiteContacts() {
  * Public storefront read of the books-per-row setting. A missing row means the
  * store kept the default grid; a failed read throws.
  */
-export async function getBooksPerRow() {
+export function getBooksPerRow() {
+  return cached('books-per-row', TTL_SETTINGS, readBooksPerRow);
+}
+
+async function readBooksPerRow() {
   const sb = supabase;
   if (!sb) throw new DataError('fetch');
   let data;

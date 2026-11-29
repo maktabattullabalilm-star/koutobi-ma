@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { getHiddenEditionSpecs, getRelatedBooks, getShowQtyDefault } from '../lib/api';
+import { getBookPageSettings, getRelatedBooks } from '../lib/api';
 import { useBook, useWorkEditions, useWorkEditionCounts } from '../hooks/useCatalog';
 import { useHead } from '../hooks/useHead';
 import { formatPrice, isSoldOut } from '../lib/format';
@@ -57,9 +57,12 @@ export default function BookDetail() {
   const productVisible = productSection?.visible ?? false;
 
   useEffect(() => {
-    getShowQtyDefault().then(setShowQtyDefault);
-    getHiddenEditionSpecs()
-      .then(setHiddenSpecs)
+    // One request for both settings (was two app_settings round-trips per book view).
+    getBookPageSettings()
+      .then((settings) => {
+        setShowQtyDefault(settings.showQtyDefault);
+        setHiddenSpecs(settings.hiddenSpecs);
+      })
       .catch(() => setHiddenSpecs([]));
   }, []);
 

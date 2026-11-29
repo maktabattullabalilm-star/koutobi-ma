@@ -1,4 +1,5 @@
 import { supabase } from '../supabase';
+import { invalidate } from '../queryCache';
 import { slugifyAr } from '../slug';
 
 function throwDb(error) {
@@ -39,12 +40,15 @@ export async function adminCreateCategory({ name_ar, sort, slug, parent_id = nul
     .select()
     .single();
   if (error) throwDb(error);
+  // The storefront counts and tree are cached; a new category must show up at once.
+  invalidate('categories');
   return data;
 }
 
 export async function adminUpdateCategory(id, patch) {
   const { data, error } = await supabase.from('categories').update(patch).eq('id', id).select().single();
   if (error) throwDb(error);
+  invalidate('categories');
   return data;
 }
 
@@ -55,6 +59,7 @@ export async function adminUpdateCategory(id, patch) {
 export async function adminDeleteCategory(id) {
   const { error } = await supabase.rpc('admin_delete_category', { p_id: id });
   if (error) throwDb(error);
+  invalidate('categories');
 }
 
 export async function adminGetAttributeOptions(type) {

@@ -20,5 +20,5 @@
     },
     "types": []
   },
-  "include": ["src", "netlify/functions/_lib"]
+  "include": ["src"]
 }
