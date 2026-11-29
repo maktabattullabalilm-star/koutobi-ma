@@ -125,7 +125,50 @@ beforeEach(() => {
   state.calls = [];
   // Categories/bundles are TTL-cached; each case must start from a cold cache.
   invalidate();
+  // Route /api/catalog/* to the fake tables above.
+  state.catalogCalls = [];
+  globalThis.fetch = vi.fn(async (url) => {
+    state.catalogCalls.push(String(url));
+    const body = catalogFetch(String(url));
+    if (body === null) return { ok: false, status: 502, json: async () => ({}) };
+    return { ok: true, status: 200, json: async () => body };
+  });
 });
+
+/**
+ * Categories, bundles, settings, pages, content and edition reads now go through
+ * `/api/catalog/*` (the Worker's edge cache) instead of hitting Supabase directly. Serve them
+ * from the same `state.tables` so the existing assertions about shape still mean something.
+ */
+function catalogFetch(url) {
+  const parsed = new URL(url, 'http://localhost');
+  const kind = parsed.pathname.replace('/api/catalog/', '');
+  const list = (table) => (state.tables[table] instanceof Error ? null : state.tables[table] || []);
+
+  if (kind === 'categories') {
+    // The Worker returns categories AND the aggregate counts in one payload.
+    const rows = list('categories');
+    if (rows === null) return null;
+    const map = new Map();
+    for (const book of list('books') || []) {
+      for (const name of book.categories || []) map.set(name, (map.get(name) || 0) + 1);
+    }
+    return {
+      categories: rows,
+      counts: [...map.entries()].map(([name, book_count]) => ({ name, book_count })),
+    };
+  }
+  if (kind === 'pages') return list('store_pages');
+  if (kind === 'content') return list('storefront_content');
+  if (kind === 'bundles') return list('bundle_offers');
+  if (kind === 'counts') return [];
+  if (kind === 'settings') {
+    const wanted = String(parsed.searchParams.get('keys') || '').split(',');
+    return (list('app_settings') || []).filter((row) => wanted.includes(row.key));
+  }
+  if (kind === 'editions') return [];
+  return null;
+}
 
 function callsFor(table, op) {
   return state.calls.filter(([t, o]) => t === table && o === op).map(([, , a]) => a);
@@ -204,8 +247,10 @@ describe('getCategories (live)', () => {
   it('coalesces the concurrent Header/Footer/page reads into one query', async () => {
     const [a, b] = await Promise.all([getCategories(), getCategories()]);
     expect(a).toBe(b);
-    expect(callsFor('categories', 'select')).toHaveLength(1);
-    expect(callsFor('books', 'select')).toHaveLength(1);
+    // One edge-cached request for categories + counts…
+    expect(state.catalogCalls).toHaveLength(1);
+    // …and no book-table scan at all: the aggregate counts now come from the same payload.
+    expect(callsFor('books', 'select')).toHaveLength(0);
   });
 
   it('returns a depth-first list with direct and subtree counts', async () => {
@@ -246,7 +291,7 @@ describe('getHiddenEditionSpecs (live)', () => {
     // The successful read is cached; clear it so the failure path is actually exercised
     // instead of being masked by the cached result.
     invalidate('book-page-settings');
-    state.tables.app_settings = new Error('db down');
+    globalThis.fetch = vi.fn(async () => ({ ok: false, status: 502, json: async () => ({}) }));
     await expect(getHiddenEditionSpecs()).rejects.toThrow();
   });
 });
@@ -259,8 +304,8 @@ describe('getBookPageSettings (live)', () => {
     ];
     const settings = await getBookPageSettings();
     expect(settings).toEqual({ showQtyDefault: 'show', hiddenSpecs: ['size', 'paper'] });
-    // One query on app_settings — not two, which is what BookDetail used to do.
-    expect(callsFor('app_settings', 'in')).toHaveLength(1);
+    // One edge-cached request carries both settings — not two, which is what BookDetail did.
+    expect(state.catalogCalls).toHaveLength(1);
   });
 
   it('defaults the quantity to hide when the row is absent', async () => {
@@ -421,11 +466,9 @@ describe('getWorkEditions (live)', () => {
     expect(state.calls.filter(([t]) => t === 'books')).toHaveLength(0);
   });
 
-  it('reads one work, active only, cheapest first', async () => {
+  it('reads one work through the edge cache', async () => {
     await getWorkEditions('w1');
-    expect(callsFor('books', 'eq')).toContainEqual(['work_id', 'w1']);
-    expect(callsFor('books', 'eq')).toContainEqual(['is_active', true]);
-    expect(callsFor('books', 'order')).toContainEqual(['price', { ascending: true }]);
+    expect(state.catalogCalls.some((url) => url.includes('/api/catalog/editions?work=w1'))).toBe(true);
   });
 
   it('caches per work so switching editions does not refetch', async () => {
@@ -437,21 +480,24 @@ describe('getWorkEditions (live)', () => {
 });
 
 describe('getWorkEditionCounts (live)', () => {
-  const setRpc = (data, error = null) => {
-    mockClient.rpc = (...a) => {
-      state.calls.push(['rpc', 'rpc', a]);
-      return Promise.resolve({ data, error });
-    };
+  /** Counts now arrive from the edge-cached /api/catalog/counts route. */
+  const setCounts = (rows) => {
+    state.tables.__counts = rows;
   };
 
   it('returns a work_id → count map', async () => {
-    setRpc([{ work_id: 'w1', edition_count: 3 }]);
+    setCounts([{ work_id: 'w1', edition_count: 3 }]);
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => [{ work_id: 'w1', edition_count: 3 }],
+    }));
     const counts = await getWorkEditionCounts();
     expect(counts.w1).toBe(3);
   });
 
-  it('degrades to an empty map when the RPC is missing (un-migrated DB)', async () => {
-    setRpc(null, { message: 'function does not exist' });
+  it('degrades to an empty map when the route fails (un-migrated DB)', async () => {
+    globalThis.fetch = vi.fn(async () => ({ ok: false, status: 502, json: async () => ({}) }));
     await expect(getWorkEditionCounts()).resolves.toEqual({});
   });
 });

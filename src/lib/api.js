@@ -3,6 +3,14 @@ import { normalizeBook } from './format';
 import { HIDDEN_EDITION_SPECS_KEY, buildCategoryTree, parseHiddenEditionSpecs } from './catalog';
 import { DataError, asFetchError } from './dataError';
 import { cached, dedupe, invalidate } from './queryCache';
+import {
+  fetchBooks,
+  fetchBundles,
+  fetchCategories,
+  fetchSettings,
+  fetchWorkEditionCounts,
+  fetchWorkEditions,
+} from './catalogApi';
 
 export { invalidate };
 
@@ -20,9 +28,6 @@ const TTL_SETTINGS = 60 * 1000;
 /** Fields a product card needs — `description_ar` alone is ~1 KB per row. */
 const BOOK_CARD_FIELDS =
   'id, title_ar, subtitle_ar, author_ar, category, categories, publisher_ar, work_id, price, old_price, cover_image, stock_qty, is_out_of_stock, is_new, is_featured, created_at, updated_at';
-
-/** The edition strip also shows the page count, which cards never render. */
-const EDITION_FIELDS = `${BOOK_CARD_FIELDS}, pages, edition_ar`;
 
 /**
  * The catalogue must survive a database that has not run the works migration yet — the
@@ -111,13 +116,30 @@ async function readBooks({ category, categories, q, limit, withImages }) {
   const sb = supabase;
   if (!sb) throw new Error(NOT_CONFIGURED);
 
+  const scope = Array.isArray(categories) ? categories.filter(Boolean) : [];
+  const isDefaultRead = !scope.length && (!category || category === 'all') && !(q && q.trim()) && !limit;
+
+  // The unfiltered catalogue — by far the most requested read — goes through the edge cache.
+  // Anything filtered stays direct, so a cached full list can never masquerade as a search
+  // result. If the proxy fails we fall through to the direct read rather than blanking.
+  if (isDefaultRead && !workColumnMissing) {
+    try {
+      const rows = await fetchBooks();
+      if (Array.isArray(rows)) {
+        const normalized = rows.map(normalizeBook);
+        return withImages ? attachImages(normalized) : normalized;
+      }
+    } catch {
+      // fall through to the direct read
+    }
+  }
+
   const build = (fields) => {
     let query = sb
       .from('books')
       .select(fields)
       .eq('is_active', true)
       .order('created_at', { ascending: false });
-    const scope = Array.isArray(categories) ? categories.filter(Boolean) : [];
     if (scope.length) query = query.overlaps('categories', scope);
     else if (category && category !== 'all') query = query.contains('categories', [category]);
     if (q && q.trim()) {
@@ -160,28 +182,22 @@ export function getBundles() {
 }
 
 async function readBundles() {
-  const sb = supabase;
-  if (!sb) throw new DataError('fetch');
-  const now = new Date().toISOString();
-  const { data, error } = await sb
-    .from('bundle_offers')
-    .select(
-      '*, bundle_offer_books(book_id, books(title_ar, author_ar, cover_image, stock_qty, price, category, categories))'
-    )
-    .eq('is_active', true)
-    .or(`starts_at.is.null,starts_at.lte.${now}`)
-    .or(`ends_at.is.null,ends_at.gt.${now}`)
-    .order('is_featured', { ascending: false })
-    .order('created_at', { ascending: false });
-  if (error) throw new Error(error.message);
-  return (data || []).map((row) =>
+  // Served through the Worker's edge cache: identical for every visitor, so Supabase is no
+  // longer queried once per shopper.
+  let rows;
+  try {
+    rows = await fetchBundles();
+  } catch {
+    throw new DataError('fetch');
+  }
+  if (!Array.isArray(rows)) throw new DataError('fetch');
+  return rows.map((row) =>
     normalizeBundle({
       ...row,
       component_total: row.bundle_offer_books?.reduce((sum, item) => sum + Number(item.books?.price || 0), 0),
     })
   );
 }
-
 /** One offer only: PackDetail used to download the whole bundle catalogue. */
 export async function getBundle(id) {
   const sb = supabase;
@@ -222,21 +238,33 @@ export function getCategories() {
 }
 
 async function readCategories() {
-  const sb = supabase;
-  if (!sb) throw new DataError('fetch');
   try {
-    const [{ data: cats, error: catsErr }, { data: books, error: booksErr }] = await Promise.all([
-      sb.from('categories').select('id, name_ar, slug, parent_id, sort').order('sort', { ascending: true }),
-      sb.from('books').select('categories').eq('is_active', true),
-    ]);
-    if (catsErr) throw catsErr;
-    if (booksErr) throw booksErr;
+    // Categories come through the edge cache. `counts` is the aggregate from
+    // category_book_counts(); a database without that RPC returns none, and the client falls
+    // back to counting locally only in that case.
+    const payload = await fetchCategories();
+    if (!payload || !Array.isArray(payload.categories)) throw new DataError('fetch');
+    const { categories: cats, counts: aggregate } = payload;
+
     const counts = {};
-    (books || []).forEach((b) => {
-      (b.categories || []).forEach((name) => {
-        if (name) counts[name] = (counts[name] || 0) + 1;
+    if (Array.isArray(aggregate) && aggregate.length) {
+      aggregate.forEach((row) => {
+        if (row?.name) counts[row.name] = Number(row.book_count) || 0;
       });
-    });
+    } else {
+      const sb = supabase;
+      if (!sb) throw new DataError('fetch');
+      const { data: bookRows, error: booksErr } = await sb
+        .from('books')
+        .select('categories')
+        .eq('is_active', true);
+      if (booksErr) throw booksErr;
+      (bookRows || []).forEach((b) => {
+        (b.categories || []).forEach((name) => {
+          if (name) counts[name] = (counts[name] || 0) + 1;
+        });
+      });
+    }
     // Flat display order (depth-first) with direct and subtree counts.
     const decorate = (nodes, depth) =>
       nodes.flatMap((node) => {
@@ -257,10 +285,12 @@ async function readCategories() {
         ];
       });
     const result = decorate(buildCategoryTree(cats), 0);
-    // Distinct active-book total. Per-category counts overlap now that a book can
-    // belong to several categories, so the "all" chip uses this instead. Kept
-    // non-enumerable so the array stays a plain list for consumers and tests.
-    Object.defineProperty(result, 'totalBooks', { value: (books || []).length, enumerable: false });
+    // Distinct active-book total. Per-category counts overlap now that a book can belong to
+    // several categories, so the "all" chip uses this instead. The edge payload carries it.
+    const totalBooks =
+      Number(payload.totalBooks) ||
+      (Array.isArray(aggregate) ? aggregate.reduce((sum, row) => sum + (Number(row.book_count) || 0), 0) : 0);
+    Object.defineProperty(result, 'totalBooks', { value: totalBooks, enumerable: false });
     return result;
   } catch (error) {
     throw asFetchError(error);
@@ -276,14 +306,9 @@ async function readCategories() {
  */
 export function getBookPageSettings() {
   return cached('book-page-settings', TTL_SETTINGS, async () => {
-    const sb = supabase;
-    if (!sb) throw new DataError('fetch');
     try {
-      const { data, error } = await sb
-        .from('app_settings')
-        .select('key,value')
-        .in('key', ['show_quantity_default', HIDDEN_EDITION_SPECS_KEY]);
-      if (error) throw error;
+      // One edge-cached request for both settings.
+      const data = await fetchSettings(['show_quantity_default', HIDDEN_EDITION_SPECS_KEY]);
       const byKey = Object.fromEntries((data || []).map((row) => [row.key, row.value]));
       return {
         showQtyDefault: byKey.show_quantity_default === 'show' ? 'show' : 'hide',
@@ -311,28 +336,22 @@ const TTL_EDITIONS = 60 * 1000;
 export function getWorkEditions(workId) {
   if (!workId) return Promise.resolve([]);
   return cached(`editions:${workId}`, TTL_EDITIONS, async () => {
-    const sb = supabase;
-    if (!sb) throw new DataError('fetch');
-    const { data, error } = await sb
-      .from('books')
-      .select(EDITION_FIELDS)
-      .eq('work_id', workId)
-      .eq('is_active', true)
-      .order('price', { ascending: true });
-    if (error) throw error;
-    return (data || []).map(normalizeBook);
+    try {
+      const data = await fetchWorkEditions(workId);
+      return (Array.isArray(data) ? data : []).map(normalizeBook);
+    } catch {
+      throw new DataError('fetch');
+    }
   });
 }
 
 /** One row per work → Map<work_id, count>, for the «N طبعات» badge. Never throws. */
 export function getWorkEditionCounts() {
   return cached('edition-counts', TTL_CATEGORIES, async () => {
-    const sb = supabase;
-    if (!sb) return {};
     try {
-      const { data, error } = await sb.rpc('work_edition_counts');
-      if (error) return {};
-      return Object.fromEntries((data || []).map((row) => [row.work_id, row.edition_count]));
+      const data = await fetchWorkEditionCounts();
+      if (!Array.isArray(data)) return {};
+      return Object.fromEntries(data.map((row) => [row.work_id, row.edition_count]));
     } catch {
       return {};
     }

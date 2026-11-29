@@ -4,6 +4,7 @@ import { handleCoverSource } from './api/cover-source.js';
 import { handleCoverVariants } from './api/cover-variants.js';
 import { handleCloudflareUsage } from './api/cloudflare-usage.js';
 import { handleSupabaseUsage } from './api/supabase-usage.js';
+import { handleCatalog } from './api/catalog.js';
 import { loadIdentity, loadItemMeta, loadSitemapPaths, siteUrl } from './lib/identity.js';
 import { errorResponse, renderManifest, renderRobots, renderSitemap, rewriteHtml } from './lib/seo.js';
 
@@ -59,6 +60,11 @@ export default {
     const { pathname } = url;
 
     if (pathname.startsWith('/api/')) {
+      // Public catalogue reads served through the edge cache: the same JSON for every
+      // visitor, so Supabase sees one fetch per colo per TTL instead of one per visitor.
+      const catalog = pathname.match(/^\/api\/catalog\/([a-z]+)$/);
+      if (catalog) return handleCatalog(request, env, catalog[1]);
+
       const handler = API_ROUTES[pathname];
       if (handler) return handler(request, env);
       return Response.json({ error: 'Not found' }, { status: 404 });

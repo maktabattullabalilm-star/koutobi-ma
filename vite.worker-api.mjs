@@ -12,6 +12,7 @@ import { handleCoverSource } from './worker/api/cover-source.js';
 import { handleCoverVariants } from './worker/api/cover-variants.js';
 import { handleCloudflareUsage } from './worker/api/cloudflare-usage.js';
 import { handleSupabaseUsage } from './worker/api/supabase-usage.js';
+import { handleCatalog } from './worker/api/catalog.js';
 
 /**
  * Dev-only: serve the Cloudflare Worker's `/api/*` handlers under `npm run dev`.
@@ -128,7 +129,10 @@ export function localWorkerApi() {
           return next();
         }
         const handler = ROUTES[pathname];
-        if (!handler) return next();
+        // Public catalogue reads, mirroring worker/index.js. There is no Cache API in dev,
+        // so these simply pass through to Supabase — same shape, no caching.
+        const catalog = pathname.match(/^\/api\/catalog\/([a-z]+)$/);
+        if (!handler && !catalog) return next();
         try {
           const chunks = [];
           for await (const chunk of req) chunks.push(chunk);
@@ -144,7 +148,9 @@ export function localWorkerApi() {
             headers,
             body: req.method === 'GET' || req.method === 'HEAD' ? undefined : body,
           });
-          const response = await handler(request, env);
+          const response = catalog
+            ? await handleCatalog(request, env, catalog[1])
+            : await handler(request, env);
           res.statusCode = response.status;
           response.headers.forEach((value, key) => {
             if (key.toLowerCase() === 'content-length') return;

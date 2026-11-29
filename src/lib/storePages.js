@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { DataError, asFetchError } from './dataError';
 import { cached, invalidate } from './queryCache';
+import { fetchVisiblePages } from './catalogApi';
 
 /** Pages change only when an admin edits them; the footer reads them on every page. */
 const TTL_PAGES = 60 * 1000;
@@ -59,15 +60,14 @@ export function getVisibleStorePages() {
 }
 
 async function readVisibleStorePages() {
-  const sb = supabase;
-  if (!sb) throw new DataError('fetch');
-  const { data, error } = await sb
-    .from('store_pages')
-    .select('slug,title')
-    .eq('is_visible', true)
-    .order('title');
-  if (error) throw asFetchError(error);
-  return data || [];
+  try {
+    // Edge-cached: the footer reads this on every page for every visitor.
+    const data = await fetchVisiblePages();
+    if (!Array.isArray(data)) throw new Error('bad payload');
+    return data;
+  } catch (error) {
+    throw asFetchError(error);
+  }
 }
 
 export function getStorePage(slug) {

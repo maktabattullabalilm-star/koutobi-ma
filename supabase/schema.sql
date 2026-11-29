@@ -421,6 +421,28 @@ on conflict (slug) do nothing;
 -- applied live via migration (qty-validated, SECURITY DEFINER, anon+authenticated EXECUTE).
 
 -- ============================================================
+--  Per-category book counts (1.5.0)
+--  Live migration: 20261130120000_category_book_counts.sql
+--  One aggregate row per category instead of scanning every book row.
+-- ============================================================
+create or replace function public.category_book_counts()
+returns table (name text, book_count int)
+language sql
+stable
+security invoker
+set search_path = public
+as $$
+  select category_name as name, count(*)::int as book_count
+    from public.books b,
+         unnest(b.categories) as category_name
+   where b.is_active
+     and category_name is not null
+   group by category_name;
+$$;
+revoke all on function public.category_book_counts() from public;
+grant execute on function public.category_book_counts() to anon, authenticated;
+
+-- ============================================================
 --  Linked editions (1.4.0): book_works + books.work_id
 --  Live migration: 20261127120000_book_works.sql
 --  (the table itself is declared above, before `books`)

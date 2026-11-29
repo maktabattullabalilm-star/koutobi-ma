@@ -1,6 +1,6 @@
-import { supabase } from './supabase';
-import { DataError, asFetchError } from './dataError';
+import { asFetchError } from './dataError';
 import { cached } from './queryCache';
+import { fetchSettings } from './catalogApi';
 
 /** Contact numbers and grid width change only when an admin saves them. */
 const TTL_SETTINGS = 5 * 60 * 1000;
@@ -75,26 +75,19 @@ export function getSiteContacts() {
 }
 
 async function readSiteContacts() {
-  const sb = supabase;
-  if (!sb) throw new DataError('fetch');
-  let data;
   try {
-    const result = await sb
-      .from('app_settings')
-      .select('key,value')
-      .in('key', [PHONE_SETTING_KEY, WHATSAPP_SETTING_KEY]);
-    if (result.error) throw result.error;
-    data = result.data;
+    // Edge-cached: the footer and every WhatsApp link read this for every visitor.
+    const data = await fetchSettings([PHONE_SETTING_KEY, WHATSAPP_SETTING_KEY]);
+    const byKey = Object.fromEntries((data || []).map((r) => [r.key, r.value]));
+    const phoneRaw = normalizeContactDigits(byKey[PHONE_SETTING_KEY]);
+    const whatsappRaw = normalizeContactDigits(byKey[WHATSAPP_SETTING_KEY]);
+    return {
+      phone: phoneRaw ? toPhoneDigits(phoneRaw) : '',
+      whatsapp: whatsappRaw ? toWhatsAppDigits(whatsappRaw) : '',
+    };
   } catch (error) {
     throw asFetchError(error);
   }
-  const byKey = Object.fromEntries((data || []).map((r) => [r.key, r.value]));
-  const phoneRaw = normalizeContactDigits(byKey[PHONE_SETTING_KEY]);
-  const whatsappRaw = normalizeContactDigits(byKey[WHATSAPP_SETTING_KEY]);
-  return {
-    phone: phoneRaw ? toPhoneDigits(phoneRaw) : '',
-    whatsapp: whatsappRaw ? toWhatsAppDigits(whatsappRaw) : '',
-  };
 }
 
 /**
@@ -106,15 +99,11 @@ export function getBooksPerRow() {
 }
 
 async function readBooksPerRow() {
-  const sb = supabase;
-  if (!sb) throw new DataError('fetch');
-  let data;
   try {
-    const result = await sb.from('app_settings').select('value').eq('key', BOOKS_PER_ROW_KEY).maybeSingle();
-    if (result.error) throw result.error;
-    data = result.data;
+    const data = await fetchSettings([BOOKS_PER_ROW_KEY]);
+    const row = (data || [])[0];
+    return parseBooksPerRow(row?.value);
   } catch (error) {
     throw asFetchError(error);
   }
-  return parseBooksPerRow(data?.value);
 }

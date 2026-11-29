@@ -109,6 +109,12 @@ your TEST order row must be there, with its items in `order_items`.
 - [ ] Admin → «الاستخدام» shows the Cloudflare section (Worker/R2 numbers, quota bars, cost estimate) and the Supabase section (service requests, DB/Storage/disk, user and record counts); each refreshes independently, and missing tokens show setup instructions instead of errors
 - [ ] Orders board shows the TEST order → change its status → confirm it sticks after reload
 - [ ] Admin → «الطبعات» lists suggested groups → tick the members of one → «ربط» → open one of those books in the storefront and confirm the «الطبعات المتوفرة» strip shows the others
+- [ ] DevTools Network on a fresh `/catalog` load: **zero** requests to `*.supabase.co`; every catalogue read goes to `/api/catalog/*`
+- [ ] Cloudflare dashboard after deploy: Worker request count rises, Supabase egress drops sharply (compare over 24 h)
+- [ ] Search and category filters still work, and are NOT served from the cached full list (they take the direct path)
+- [ ] Stop/rename the Worker proxy URL in dev: the storefront falls back to the direct Supabase read rather than showing an empty catalogue
+- [ ] Category chips show book counts (served by `category_book_counts()`), and the «الكل» count still matches the catalogue size
+- [ ] A price or stock edit is visible in the storefront within 60 s (edge TTL), and an admin content save is visible immediately
 - [ ] DevTools Network: navigate home → catalog → book → home as an SPA (link clicks, not reloads) — `app_settings`, `storefront_content`, `store_pages`, `categories` and `bundle_offers` are requested **once**, not again on each navigation; only `books` re-fetches
 - [ ] Admin → «محتوى المتجر»: save a section → return to the storefront → the change appears immediately (proves the cache is invalidated on save, not merely expired)
 - [ ] Admin → الإعدادات: change books-per-row → go to the catalogue → the new grid applies without a hard reload

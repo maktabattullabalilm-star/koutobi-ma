@@ -2,6 +2,7 @@ import { supabase } from './supabase';
 import { DataError, asFetchError } from './dataError';
 import { IDENTITY_SHAPE } from './identity';
 import { cached, invalidate } from './queryCache';
+import { fetchStorefrontContent } from './catalogApi';
 
 /**
  * Empty shapes for every editable storefront section.
@@ -103,14 +104,12 @@ export function getStorefrontContent() {
 }
 
 async function readStorefrontContent() {
-  const sb = supabase;
-  if (!sb)
-    throw new DataError('fetch', 'تعذّر الاتصال بقاعدة البيانات — تحقّق من الإنترنت ثم أعد تحميل الصفحة');
   let data;
   try {
-    const result = await sb.from('storefront_content').select('key,content,visible');
-    if (result.error) throw result.error;
-    data = result.data;
+    // Edge-cached: every visitor receives the same sections, so Supabase is queried roughly
+    // once per colo per TTL rather than once per visitor.
+    data = await fetchStorefrontContent();
+    if (!Array.isArray(data)) throw new Error('bad payload');
   } catch (error) {
     throw asFetchError(error);
   }
