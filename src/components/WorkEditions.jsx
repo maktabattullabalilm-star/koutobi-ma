@@ -30,7 +30,7 @@ export default function WorkEditions({ editions = [], currentId, workTitle }) {
         </span>
       </h2>
 
-      <ul className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1">
+      <ul className="flex snap-x snap-mandatory items-stretch gap-2 overflow-x-auto pb-1">
         {editions.map((item) => {
           const isCurrent = item.id === currentId;
           const soldOut = isSoldOut(item);
@@ -39,7 +39,7 @@ export default function WorkEditions({ editions = [], currentId, workTitle }) {
               <Link
                 to={`/book/${item.id}`}
                 aria-current={isCurrent ? 'page' : undefined}
-                className={`flex w-36 flex-col gap-1.5 rounded-lg border p-2 text-center transition ${
+                className={`flex h-full w-36 flex-col gap-1.5 rounded-lg border p-2 text-center transition ${
                   isCurrent
                     ? 'border-brand bg-brand-pale/40 ring-1 ring-brand'
                     : 'border-line hover:border-brand/50 hover:bg-gray-50'
@@ -53,24 +53,33 @@ export default function WorkEditions({ editions = [], currentId, workTitle }) {
                   sizes="80px"
                   soldOut={soldOut}
                 />
-                <span dir="auto" className="line-clamp-2 text-xs font-semibold text-ink">
+                {/* Every line below reserves its height. Without that, a two-line publisher
+                    or a missing page count makes one tile taller than its neighbours in the
+                    strip and the row looks ragged. */}
+                <span dir="auto" className="line-clamp-2 min-h-8 text-xs font-semibold text-ink">
                   {item.publisher_ar || item.edition_ar || 'طبعة'}
                 </span>
-                {item.pages ? (
-                  <span className="text-[11px] text-soft">
-                    <bdi dir="ltr">{item.pages}</bdi> صفحة
-                  </span>
-                ) : null}
+                <span className="min-h-4 text-[11px] text-soft">
+                  {item.pages ? (
+                    <>
+                      <bdi dir="ltr">{item.pages}</bdi> صفحة
+                    </>
+                  ) : (
+                    <span aria-hidden="true">—</span>
+                  )}
+                </span>
                 <span className="text-xs font-bold tabular-nums text-brand">{formatPrice(item.price)}</span>
-                {isCurrent ? (
-                  <span className="text-[11px] font-bold text-brand">● المعروضة</span>
-                ) : soldOut ? (
-                  <span className="text-[11px] font-semibold text-soft">نفدت</span>
-                ) : item.id === cheapestId ? (
-                  <span className="text-[11px] font-semibold text-green-700">الأرخص</span>
-                ) : (
-                  <span className="text-[11px] text-soft">متوفر</span>
-                )}
+                <span className="min-h-4 text-[11px]">
+                  {isCurrent ? (
+                    <span className="font-bold text-brand">● المعروضة</span>
+                  ) : soldOut ? (
+                    <span className="font-semibold text-soft">نفدت</span>
+                  ) : item.id === cheapestId ? (
+                    <span className="font-semibold text-green-700">الأرخص</span>
+                  ) : (
+                    <span className="text-soft">متوفر</span>
+                  )}
+                </span>
               </Link>
             </li>
           );

@@ -72,19 +72,15 @@ function ProductCard({ book, sizes, editionCount }) {
         <Link
           to={productPath}
           dir="auto"
-          className="clamp-2 text-[14px] font-semibold leading-6 text-ink hover:text-brand"
+          className="clamp-2 min-h-12 text-[14px] font-semibold leading-6 text-ink hover:text-brand"
         >
           {book.title_ar}
         </Link>
-        {book.product_type === 'bundle' ? (
-          <span className="text-xs text-soft">تضم {book.books?.length || 0} كتب</span>
-        ) : (
-          book.author_ar && (
-            <span dir="auto" className="text-xs text-soft">
-              {book.author_ar}
-            </span>
-          )
-        )}
+        {/* Always rendered, always one line: an optional line would shift the price and the
+            button row of that card relative to its neighbours in the same grid row. */}
+        <span dir="auto" className="line-clamp-1 min-h-4 text-xs text-soft">
+          {book.product_type === 'bundle' ? `تضم ${book.books?.length || 0} كتب` : book.author_ar || ''}
+        </span>
 
         <div className="mt-auto flex items-center gap-2 pt-2">
           <span className="text-base font-bold text-brand">{formatPrice(book.price)}</span>
@@ -93,7 +89,9 @@ function ProductCard({ book, sizes, editionCount }) {
           )}
         </div>
 
-        <div className="mt-1 flex items-center gap-2">
+        {/* Fixed-height row. Sold-out and in-stock cards keep the same height, so buttons
+            line up across the row instead of stepping up and down. */}
+        <div className="mt-1 flex h-8 items-center gap-2">
           {soldOut && inquiryHref ? (
             <Button asChild className="flex-1">
               <a href={inquiryHref} target="_blank" rel="noopener noreferrer">

@@ -137,7 +137,12 @@ export default function Home() {
                     <span className={`flex h-12 w-12 items-center justify-center rounded-full ${style}`}>
                       <Icon width={24} height={24} />
                     </span>
-                    <bdi dir="auto" className="text-sm font-semibold text-ink group-hover:text-brand">
+                    {/* Category names range from «الفقه» to «السيرة والشمائل المحمدية».
+                        Clamping and reserving two lines keeps all six tiles the same height. */}
+                    <bdi
+                      dir="auto"
+                      className="line-clamp-2 min-h-10 text-sm font-semibold text-ink group-hover:text-brand"
+                    >
                       {c.name}
                     </bdi>
                     <span className="text-xs text-soft">
@@ -282,11 +287,13 @@ export default function Home() {
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-brand-light text-brand">
                     <FeatureIcon width={24} height={24} />
                   </span>
-                  <div>
-                    <div dir="auto" className="text-sm font-bold text-ink">
+                  {/* Two-line cap: a longer description would make this tile taller than the
+                      rest of the row. */}
+                  <div className="min-w-0">
+                    <div dir="auto" className="line-clamp-1 text-sm font-bold text-ink">
                       {f.title}
                     </div>
-                    <div dir="auto" className="text-xs text-soft">
+                    <div dir="auto" className="line-clamp-2 text-xs text-soft">
                       {f.description}
                     </div>
                   </div>
@@ -317,7 +324,12 @@ export default function Home() {
                         ))}
                       </div>
                     )}
-                    <blockquote dir="auto" className="mt-3 flex-1 text-sm leading-7 text-ink">
+                    {/* 4 lines max and the same 4 lines reserved: `clamp-4` alone caps the
+                        maximum, so a one-line review would still leave a short card. */}
+                    <blockquote
+                      dir="auto"
+                      className="clamp-4 mt-3 min-h-28 flex-1 text-sm leading-7 text-ink"
+                    >
                       «{t.text}»
                     </blockquote>
                     <figcaption className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3 text-sm">

@@ -114,6 +114,11 @@ your TEST order row must be there, with its items in `order_items`.
 - [ ] Admin → «الاستخدام» shows the Cloudflare section (Worker/R2 numbers, quota bars, cost estimate) and the Supabase section (service requests, DB/Storage/disk, user and record counts); each refreshes independently, and missing tokens show setup instructions instead of errors
 - [ ] Orders board shows the TEST order → change its status → confirm it sticks after reload
 - [ ] Admin → «الطبعات» lists suggested groups → tick the members of one → «ربط» → open one of those books in the storefront and confirm the «الطبعات المتوفرة» strip shows the others
+- [ ] Catalogue: a row containing one very long title and one short title — every card in that row has the same cover height, price baseline and button row; sold-out and in-stock cards are the same height
+- [ ] Home: the six category tiles are equal height even with a long name like «السيرة والشمائل المحمدية»
+- [ ] Home: feature tiles and testimonial cards are equal height across a row
+- [ ] Book page edition strip: all tiles are equal height whether the status is «المعروضة» / «الأرخص» / «نفدت» / «متوفر», and when a tile has no page count
+- [ ] Catalogue chips: the count never drops to its own line
 - [ ] Admin → «الطبعات» is paged 20 groups per page with a counter; the last page steps back automatically after linking its only group
 - [ ] Each member row shows the book title, publisher, author, price, pages, size, binding and edition — enough to judge without opening the panel
 - [ ] Clicking (i) opens the full-record panel (title, subtitle, author, publisher, edition, size, binding, paper, pages, ISBN, categories, old price, stock, description opening) plus «عرض في المتجر» and «تعديل», with no network request; hovering a row does nothing

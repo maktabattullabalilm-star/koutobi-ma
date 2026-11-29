@@ -302,8 +302,12 @@ export default function Catalog() {
               activeRoot === c.name ? 'bg-brand text-white' : 'bg-gray-100 text-ink hover:bg-brand-pale'
             }`}
           >
-            <bdi dir="auto">{c.name}</bdi> (
-            <bdi dir="ltr">{type === 'packs' ? packCount(c.name) : (c.totalCount ?? c.count)}</bdi>)
+            <bdi dir="auto">{c.name}</bdi>{' '}
+            {/* The count must never wrap onto its own line: a chip with a 3-digit count
+                would otherwise grow taller than the chips beside it. */}
+            <span className="whitespace-nowrap">
+              (<bdi dir="ltr">{type === 'packs' ? packCount(c.name) : (c.totalCount ?? c.count)}</bdi>)
+            </span>
           </button>
         ))}
       </div>

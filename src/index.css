@@ -146,6 +146,14 @@ input[type='search']::-webkit-search-decoration {
   overflow: hidden;
 }
 
+@utility clamp-4 {
+  /* testimonial text: equal-height review cards without hiding the whole review */
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
