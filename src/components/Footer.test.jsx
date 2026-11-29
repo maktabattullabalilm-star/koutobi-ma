@@ -15,8 +15,10 @@ vi.mock('../lib/storePages', () => ({
   getVisibleStorePages: vi.fn(async () => []),
 }));
 
+const contact = vi.hoisted(() => ({ whatsapp: '' }));
+
 vi.mock('../hooks/useSiteContact', () => ({
-  useSiteContact: () => ({ phoneDisplay: '', phoneHref: '', whatsapp: '' }),
+  useSiteContact: () => ({ phoneDisplay: '', phoneHref: '', whatsapp: contact.whatsapp }),
 }));
 
 vi.mock('../hooks/useStorefrontContent', () => ({
@@ -30,7 +32,10 @@ const renderFooter = () =>
     </MemoryRouter>
   );
 
-afterEach(cleanup);
+afterEach(() => {
+  contact.whatsapp = '';
+  cleanup();
+});
 
 describe('Footer categories', () => {
   it('lists the main categories only', async () => {
@@ -39,5 +44,14 @@ describe('Footer categories', () => {
     expect(await screen.findByRole('link', { name: 'الفقه والأحكام' }, { timeout: 3000 })).toBeTruthy();
     expect(await screen.findByRole('link', { name: 'الحديث والسنة' }, { timeout: 3000 })).toBeTruthy();
     expect(screen.queryByRole('link', { name: 'العبادات' })).toBeNull();
+  });
+});
+
+describe('Footer contact links', () => {
+  it('names the WhatsApp inquiry link like the floating contact button', () => {
+    contact.whatsapp = '212600000000';
+    renderFooter();
+
+    expect(screen.getByRole('link', { name: 'تواصل عبر واتساب' })).toBeTruthy();
   });
 });

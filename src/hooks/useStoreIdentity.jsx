@@ -40,11 +40,15 @@ export function StoreIdentityProvider({ children }) {
   const load = useCallback(async () => {
     setState((prev) => ({ ...prev, status: 'loading', error: null }));
     try {
-      const [sections, contacts, booksPerRow] = await Promise.all([
-        getStorefrontContent(),
-        getSiteContacts(),
-        getBooksPerRow(),
-      ]);
+      // Start all three reads together, but publish the storefront sections as
+      // soon as they arrive. The hero is the LCP element and only needs these
+      // sections; waiting for contacts and the grid setting used to put it
+      // behind the slowest direct Supabase read.
+      const sectionsPromise = getStorefrontContent();
+      const contactsPromise = getSiteContacts();
+      const gridPromise = getBooksPerRow();
+
+      const sections = await sectionsPromise;
       if (!alive.current) return;
       const identity = { ...IDENTITY_SHAPE, ...(sections?.brand?.content || {}) };
       setWhatsAppStoreName(String(identity.site_name || '').trim() || identityDisplayName(identity));
@@ -52,10 +56,14 @@ export function StoreIdentityProvider({ children }) {
         status: 'ready',
         sections,
         identity,
-        contacts,
-        booksPerRow,
+        contacts: INITIAL.contacts,
+        booksPerRow: INITIAL.booksPerRow,
         error: null,
       });
+
+      const [contacts, booksPerRow] = await Promise.all([contactsPromise, gridPromise]);
+      if (!alive.current) return;
+      setState((prev) => ({ ...prev, contacts, booksPerRow }));
     } catch (error) {
       if (!alive.current) return;
       setState({ ...INITIAL, status: 'error', error });

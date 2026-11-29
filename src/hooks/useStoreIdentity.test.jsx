@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { StoreIdentityProvider, useStoreIdentity } from './useStoreIdentity';
 
 const { mocks } = vi.hoisted(() => ({
@@ -86,6 +86,33 @@ describe('StoreIdentityProvider (backlog 31)', () => {
     expect(screen.getByTestId('name').textContent).toBe('');
     expect(screen.getByTestId('configured').textContent).toBe('false');
     expect(mocks.setName).not.toHaveBeenCalled();
+  });
+
+  it('publishes storefront sections before the slower settings resolve', async () => {
+    let releaseContacts;
+    let releaseGrid;
+    mocks.content.mockResolvedValue({
+      brand: { visible: true, content: { site_name: 'مكتبة النور' } },
+    });
+    mocks.contacts.mockReturnValue(
+      new Promise((resolve) => {
+        releaseContacts = resolve;
+      })
+    );
+    mocks.booksPerRow.mockReturnValue(
+      new Promise((resolve) => {
+        releaseGrid = resolve;
+      })
+    );
+
+    renderProvider();
+
+    // The hero (LCP element) only waits for storefront content, not contacts.
+    expect(await screen.findByText('ready')).toBeTruthy();
+    expect(screen.getByTestId('books').textContent).toBe('4');
+    releaseContacts({ phone: '0612345678', whatsapp: '0612345678' });
+    releaseGrid(6);
+    await waitFor(() => expect(screen.getByTestId('books').textContent).toBe('6'));
   });
 
   it('treats a store without identity as not configured', async () => {

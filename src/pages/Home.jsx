@@ -54,6 +54,45 @@ const homeCategoryVisibility = (index) => {
   return 'hidden';
 };
 
+/**
+ * Cold-load placeholder. The storefront used to swap a single line of text for
+ * the whole page once the boot reads resolved, which moved the header, hero and
+ * footer (~0.85 CLS in the wild). These blocks reserve the geometry of the
+ * above-the-fold sections so the real content replaces them in place.
+ */
+function HomeSkeleton() {
+  return (
+    <div
+      aria-hidden="true"
+      className="container-x flex min-h-[90rem] flex-col py-12 sm:min-h-[52rem] sm:py-16 lg:min-h-[34rem]"
+    >
+      <span className="sr-only">جارٍ التحميل…</span>
+      <div className="grid gap-8 lg:grid-cols-2 lg:items-center">
+        <div className="space-y-4">
+          <div className="skeleton h-6 w-24 rounded-full" />
+          <div className="skeleton h-9 w-3/4" />
+          <div className="skeleton h-4 w-full" />
+          <div className="skeleton h-4 w-5/6" />
+          <div className="flex gap-3 pt-2">
+            <div className="skeleton h-11 w-32" />
+            <div className="skeleton h-11 w-28" />
+          </div>
+        </div>
+        <div className="mx-auto grid w-full max-w-[470px] grid-cols-3 gap-2.5 sm:gap-3">
+          {[0, 1, 2].map((slot) => (
+            <div key={slot} className="skeleton aspect-[680/960] w-full rounded-card" />
+          ))}
+        </div>
+      </div>
+      <div className="mt-auto grid grid-cols-2 gap-3 pt-10 sm:grid-cols-3 lg:grid-cols-6">
+        {[0, 1, 2, 3, 4, 5].map((slot) => (
+          <div key={slot} className="skeleton h-28 rounded-card" />
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function Home() {
   useHead({ path: '/' });
   const { whatsapp } = useSiteContact();
@@ -90,9 +129,7 @@ export default function Home() {
     [books, booksPerRow]
   );
 
-  if (!savedContent) {
-    return <div className="container-x py-20 text-center text-sm text-soft">جارٍ التحميل…</div>;
-  }
+  if (!savedContent) return <HomeSkeleton />;
 
   return (
     <div>
@@ -318,7 +355,7 @@ export default function Home() {
                 return (
                   <Card key={`${t.name || 'review'}-${index}`} className="border-line/60 p-5">
                     {rating > 0 && (
-                      <div className="flex gap-0.5 text-amber-400" aria-label={`${rating} من 5`}>
+                      <div role="img" className="flex gap-0.5 text-amber-400" aria-label={`${rating} من 5`}>
                         {Array.from({ length: 5 }).map((_, i) => (
                           <IconStar key={i} filled={i < rating} width={15} height={15} />
                         ))}

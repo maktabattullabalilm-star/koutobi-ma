@@ -201,7 +201,7 @@ export default function Header() {
             <Link
               to="/cart"
               className="relative flex h-11 w-11 items-center justify-center rounded-md text-ink hover:text-brand"
-              aria-label="السلة"
+              aria-label="سلة التسوق"
             >
               <IconCart />
               {count > 0 && (

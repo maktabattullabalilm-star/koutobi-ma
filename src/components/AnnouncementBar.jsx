@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '../lib/i18n';
 import { useStorefrontContent } from '../hooks/useStorefrontContent';
+import { useStoreIdentity } from '../hooks/useStoreIdentity';
 
 export default function AnnouncementBar() {
   const [idx, setIdx] = useState(0);
   const [active, setActive] = useState(true);
   const timer = useRef(null);
+  const { status } = useStoreIdentity();
   const saved = useStorefrontContent()?.announcement;
   const messages = saved?.content?.messages?.filter(Boolean) || [];
 
@@ -18,9 +20,12 @@ export default function AnnouncementBar() {
     return () => clearInterval(timer.current);
   }, [active, messages.length]);
 
+  // The boot read decides whether the bar is visible. Reserve its 40 px from
+  // first paint so the header, hero and footer don't jump when it resolves.
+  if (status === 'loading') return <div className="h-10 bg-brand" aria-hidden="true" />;
   if (!active || !saved?.visible || !messages.length) return null;
   return (
-    <div className="relative overflow-hidden bg-brand text-white">
+    <div role="region" aria-label="شريط الإعلانات" className="relative overflow-hidden bg-brand text-white">
       <div className="container-x flex h-10 items-center justify-center pe-10 text-center text-[13px] font-medium sm:text-sm">
         {messages.map((m, i) => (
           <span

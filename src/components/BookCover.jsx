@@ -70,13 +70,15 @@ export default function BookCover({
   };
   return (
     <div className={`relative aspect-[680/960] overflow-hidden ${className}`}>
+      {/* Lowercase `fetchpriority` is the native attribute; React 18 warns on
+          the camelCase spelling. */}
       <img
         src={src}
         srcSet={srcSet}
         sizes={srcSet ? sizes : undefined}
         alt={alt}
         loading={eager ? 'eager' : 'lazy'}
-        fetchPriority={fetchPriority || (eager ? 'high' : undefined)}
+        fetchpriority={fetchPriority || (eager ? 'high' : undefined)}
         decoding="async"
         draggable={false}
         onError={handleError}

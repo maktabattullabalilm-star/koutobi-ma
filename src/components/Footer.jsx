@@ -250,6 +250,7 @@ export default function Footer() {
                     target="_blank"
                     rel="noreferrer noopener"
                     className="flex items-center gap-2 hover:text-brand"
+                    aria-label="تواصل عبر واتساب"
                   >
                     <IconWhatsApp width={16} height={16} /> واتساب
                   </a>

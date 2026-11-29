@@ -1,13 +1,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import HeroCarousel from './HeroCarousel';
+import HeroCarousel, { HERO_COVER_SIZES } from './HeroCarousel';
 
 const BOOKS = [
   { id: 'b1', title_ar: 'كتاب واحد', cover_image: '', is_active: true },
   { id: 'b2', title_ar: 'كتاب اثنان', cover_image: '', is_active: true },
   { id: 'b3', title_ar: 'كتاب ثلاثة', cover_image: '', is_active: true },
 ];
+
+const COVER_BOOKS = BOOKS.map((book) => ({
+  ...book,
+  cover_image: `https://example.com/covers/${book.id}.jpg`,
+}));
+
+const MANY_BOOKS = Array.from({ length: 9 }, (_, i) => ({
+  id: `b${i + 1}`,
+  title_ar: `كتاب ${i + 1}`,
+  cover_image: `https://example.com/covers/b${i + 1}.jpg`,
+  is_active: true,
+}));
 
 function slide(overrides = {}) {
   return {
@@ -77,6 +89,39 @@ describe('HeroCarousel', () => {
       </MemoryRouter>
     );
     expect(screen.getByRole('link', { name: 'كتاب واحد' }).parentElement.className).toContain('grid-cols-3');
+  });
+
+  it('sizes hero covers for the small grid instead of the 25vw default', () => {
+    const { container, rerender } = renderCarousel({
+      slides: [slide({ book_ids: ['b1', 'b2', 'b3'] })],
+      books: COVER_BOOKS,
+    });
+    const sizes = [...container.querySelectorAll('img')].map((img) => img.getAttribute('sizes'));
+    expect(sizes).toEqual(Array(3).fill(HERO_COVER_SIZES[3]));
+
+    rerender(
+      <MemoryRouter>
+        <HeroCarousel slides={[slide({ book_ids: MANY_BOOKS.map((book) => book.id) })]} books={MANY_BOOKS} />
+      </MemoryRouter>
+    );
+    const manySizes = [...container.querySelectorAll('img')].map((img) => img.getAttribute('sizes'));
+    expect(manySizes).toEqual(Array(9).fill(HERO_COVER_SIZES.many));
+  });
+
+  it('animates the dots with transform, not width', () => {
+    const { container } = renderCarousel({
+      slides: [slide(), slide({ id: 's2', title: 'الشريحة الثانية' })],
+      books: BOOKS,
+    });
+    const bars = [...container.querySelectorAll('[role="tab"] span')];
+    expect(bars[0].className).toContain('w-6');
+    expect(bars[0].className).toContain('scale-x-100');
+    expect(bars[1].className).toContain('scale-x-[0.4167]');
+    expect(bars.map((bar) => bar.className).join(' ')).not.toContain('w-2.5');
+
+    fireEvent.click(screen.getByRole('button', { name: 'الشريحة التالية' }));
+    expect(bars[0].className).toContain('scale-x-[0.4167]');
+    expect(bars[1].className).toContain('scale-x-100');
   });
 
   it('shows controls and moves between slides', () => {

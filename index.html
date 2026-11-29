@@ -8,6 +8,7 @@
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#35724e" />
+    <link rel="ard" href="/.well-known/ard.json" />
     <!--
       Neutral bootstrap (backlog 31). Store name, description, Open Graph tags,
       icons and JSON-LD are written at runtime from the database identity and,
@@ -18,13 +19,15 @@
          Cloudflare rewrites this with the store's real title, useHead does so
          after client-side navigation. -->
     <title>مكتبة كتب</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- Fonts: only the weights actually used (Plex 400/500/600/700, Amiri 700 for admin display).
-         300/Amiri-400 removed (see backlog 20). Self-hosting tracked as follow-up. -->
+    <!-- Fonts are self-hosted in src/fonts.css (same subsets, font-display:
+         optional). Preloading the Arabic body subset avoids a third-party
+         render-blocking stylesheet and a late font swap. -->
     <link
-      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Amiri:wght@700&display=swap"
-      rel="stylesheet"
+      rel="preload"
+      as="font"
+      type="font/woff2"
+      href="/fonts/ibm-plex-sans-arabic-400-Qw3CZRtWPQCuHme67tEYUIx3Kh0PHR9N6Ys43PWrfQ.woff2"
+      crossorigin
     />
   </head>
   <body>

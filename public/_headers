@@ -4,6 +4,10 @@
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
 
+# Self-hosted fonts use content-hashed filenames and never change
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+
 # Never cache the SPA shell (else stale app after deploy)
 /index.html
   Cache-Control: no-cache
@@ -23,5 +27,6 @@
   X-Frame-Options: DENY
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Strict-Transport-Security: max-age=31536000; includeSubDomains
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' fonts.googleapis.com; font-src fonts.gstatic.com; img-src 'self' https://*.r2.dev https: data: blob:; connect-src 'self' https://*.supabase.co https://fonts.googleapis.com; frame-ancestors 'none'
+  Cross-Origin-Opener-Policy: same-origin
+  Strict-Transport-Security: max-age=63072000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' fonts.googleapis.com; font-src 'self' fonts.gstatic.com; img-src 'self' https://*.r2.dev https: data: blob:; connect-src 'self' https://*.supabase.co https://fonts.googleapis.com; frame-ancestors 'none'

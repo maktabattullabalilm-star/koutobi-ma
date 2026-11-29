@@ -10,9 +10,25 @@ import { Button } from '@/components/ui/button';
 const AUTOPLAY_MS = 7000;
 const SWIPE_THRESHOLD = 40;
 
-function HeroBooks({ books }) {
-  if (!books.length) return null;
-  const count = books.length;
+/**
+ * Hero covers are far smaller than BookCover's 25vw default: every grid caps
+ * at 470px and occupies one half of the container from `lg` up. These mirror
+ * the grid widths below so the browser picks the 400w variant instead of
+ * pulling 800/1200w files for nine tiny covers on every slide.
+ */
+export const HERO_COVER_SIZES = {
+  1: '220px',
+  2: '(max-width: 462px) calc((100vw - 48px) / 2), 207px',
+  3: '(max-width: 640px) calc((100vw - 56px) / 3), (max-width: 1024px) calc((100vw - 80px) / 3), 170px',
+  many: '(max-width: 502px) calc((100vw - 52px) / 3), 150px',
+};
+
+function HeroBooks({ books, pendingCount = 0 }) {
+  // `book_ids` is already known from the storefront content, so the cover grid
+  // can reserve its exact geometry before the catalogue rows arrive. Without
+  // this, the hero grows when books resolve and pushes everything below it.
+  const count = books.length || pendingCount;
+  if (!count) return null;
   const gridClass =
     count === 1
       ? 'mx-auto grid w-full max-w-[220px] grid-cols-1 gap-4'
@@ -21,6 +37,17 @@ function HeroBooks({ books }) {
         : count === 3
           ? 'grid w-full grid-cols-3 gap-3 sm:gap-4'
           : 'mx-auto grid w-full max-w-[470px] grid-cols-3 gap-2.5 sm:gap-3';
+  const sizes = count >= 4 ? HERO_COVER_SIZES.many : HERO_COVER_SIZES[count];
+
+  if (!books.length) {
+    return (
+      <div className={gridClass} aria-hidden="true">
+        {Array.from({ length: Math.min(count, 9) }).map((slot) => (
+          <div key={`slot-${slot}`} className="skeleton aspect-[680/960] w-full rounded-card" />
+        ))}
+      </div>
+    );
+  }
 
   return (
     <div className={gridClass}>
@@ -29,13 +56,14 @@ function HeroBooks({ books }) {
           key={book.id}
           to={`/book/${book.id}`}
           aria-label={book.title_ar}
-          className="group overflow-hidden rounded-card shadow-xl ring-1 ring-black/10 transition hover:-translate-y-1"
+          className="group overflow-hidden rounded-card shadow-xl ring-1 ring-black/10 transition-transform hover:-translate-y-1"
         >
           <BookCover
             src={book.cover_image}
             alt={book.title_ar}
             eager={index === 0}
             fetchPriority={index === 0 ? 'high' : undefined}
+            sizes={sizes}
             className="w-full"
             imgClassName="h-full w-full object-cover"
             soldOut={isSoldOut(book)}
@@ -180,7 +208,7 @@ export default function HeroCarousel({ slides = [], books = [] }) {
           )}
         </div>
 
-        <HeroBooks books={slideBooks} />
+        <HeroBooks books={slideBooks} pendingCount={slide.book_ids?.length || 0} />
       </div>
 
       {activeSlides.length > 1 && (
@@ -189,7 +217,7 @@ export default function HeroCarousel({ slides = [], books = [] }) {
             type="button"
             onClick={() => go(-1)}
             aria-label="الشريحة السابقة"
-            className="grid size-9 place-items-center rounded-full border transition hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="grid size-9 place-items-center rounded-full border transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2"
             style={{ borderColor: theme.border, backgroundColor: theme.badgeBg, color: theme.text }}
           >
             <IconChevronRight width={18} height={18} />
@@ -205,8 +233,12 @@ export default function HeroCarousel({ slides = [], books = [] }) {
                 onClick={() => setIndex(dotIndex)}
                 className="flex h-11 items-center justify-center px-1"
               >
+                {/* Fixed-width bar scaled on the compositor: animating `width`
+                    would relayout the whole dot row every seven seconds. */}
                 <span
-                  className={`block h-2.5 rounded-full transition-all ${dotIndex === currentIndex ? 'w-6' : 'w-2.5'}`}
+                  className={`block h-2.5 w-6 rounded-full transition-transform duration-300 motion-reduce:transition-none ${
+                    dotIndex === currentIndex ? 'scale-x-100' : 'scale-x-[0.4167]'
+                  }`}
                   style={{
                     backgroundColor: dotIndex === currentIndex ? theme.accent : theme.border,
                   }}
@@ -218,7 +250,7 @@ export default function HeroCarousel({ slides = [], books = [] }) {
             type="button"
             onClick={() => go(1)}
             aria-label="الشريحة التالية"
-            className="grid size-9 place-items-center rounded-full border transition hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="grid size-9 place-items-center rounded-full border transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2"
             style={{ borderColor: theme.border, backgroundColor: theme.badgeBg, color: theme.text }}
           >
             <IconChevronLeft width={18} height={18} />

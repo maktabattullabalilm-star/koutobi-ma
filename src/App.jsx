@@ -38,9 +38,11 @@ const WorksAdmin = lazy(() => import('./pages/admin/WorksAdmin'));
 const Usage = lazy(() => import('./pages/admin/Usage'));
 
 function RouteFallback() {
+  // Reserve roughly the height of the first screen while the route chunk loads;
+  // a short centred spinner used to collapse the page and then push it down.
   return (
-    <div className="container-x py-20 text-center">
-      <Spinner className="mx-auto size-10 text-brand" />
+    <div className="container-x flex min-h-[26rem] flex-col items-center justify-center text-center">
+      <Spinner className="size-10 text-brand" />
       <p className="mt-3 text-sm text-soft">جارٍ التحميل…</p>
     </div>
   );

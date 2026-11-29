@@ -10,6 +10,13 @@ import BookCover from './BookCover';
 import PackCover from './PackCover';
 import { Button } from '@/components/ui/button';
 
+/**
+ * A stacked cover is ~86% of a grid card, i.e. tiny at every breakpoint.
+ * The 400w variant already covers these widths; claiming the full card width
+ * made the browser fetch 800/1200w files for every bundle in the grid.
+ */
+const PACK_COVER_SIZES = '(max-width: 640px) 43vw, (max-width: 1024px) 28vw, 230px';
+
 function ProductCard({ book, sizes, editionCount }) {
   const { add } = useCart();
   const { show } = useToast();
@@ -23,11 +30,17 @@ function ProductCard({ book, sizes, editionCount }) {
   const productPath = book.product_type === 'bundle' ? `/pack/${book.id}` : `/book/${book.id}`;
 
   return (
-    <div className="group card relative flex flex-col overflow-hidden border border-line/60 transition hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-lift">
+    <div className="group card relative flex flex-col overflow-hidden border border-line/60 transition-[transform,border-color,box-shadow] hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-lift">
       {/* cover */}
       <Link to={productPath} className="relative block aspect-680/960 overflow-hidden bg-gray-100">
         {book.product_type === 'bundle' ? (
-          <PackCover pack={book} alt={book.title_ar} className="absolute inset-0" />
+          <PackCover
+            pack={book}
+            alt={book.title_ar}
+            className="absolute inset-0"
+            sizes={PACK_COVER_SIZES}
+            coverSizes={sizes}
+          />
         ) : (
           <BookCover
             src={book.cover_image}

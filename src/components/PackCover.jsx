@@ -1,7 +1,32 @@
 import BookCover from './BookCover';
 import { useEffect, useState } from 'react';
 
-export default function PackCover({ pack, alt, className = '', eager = false, fetchPriority }) {
+/**
+ * Stack slots. The anchor (`start-1/2 top-[6%]`) is static for every book, so
+ * the 1s ticker only animates composited translate/rotate/scale/opacity — the
+ * old start/end/top insets forced layout on every tick.
+ * Percent translates are relative to the cover itself (~86% of the container
+ * width/height), hence the bigger numbers than the old container insets.
+ * `ltr:` mirrors the two tilted sides; the storefront is RTL.
+ */
+const SLOTS = {
+  center: 'z-20 -translate-x-1/2 rotate-0 opacity-100',
+  startWide: 'z-10 translate-x-[82%] ltr:-translate-x-[82%] translate-y-[7%] -rotate-[11deg] opacity-100',
+  endWide: 'z-10 translate-x-[17%] ltr:-translate-x-[17%] translate-y-[7%] rotate-[11deg] opacity-100',
+  startNarrow: 'z-10 translate-x-[72%] ltr:-translate-x-[72%] translate-y-[3.5%] -rotate-[8deg] opacity-100',
+  endNarrow: 'z-20 translate-x-[28%] ltr:-translate-x-[28%] translate-y-[3.5%] rotate-[8deg] opacity-100',
+  hidden: '-translate-x-1/2 translate-y-[4.7%] scale-75 opacity-0',
+};
+
+export default function PackCover({
+  pack,
+  alt,
+  className = '',
+  eager = false,
+  fetchPriority,
+  sizes,
+  coverSizes,
+}) {
   const books = pack.books || [];
   const total = books.length;
   const [active, setActive] = useState(0);
@@ -20,6 +45,7 @@ export default function PackCover({ pack, alt, className = '', eager = false, fe
         className={className}
         eager={eager}
         fetchPriority={fetchPriority}
+        sizes={coverSizes}
         imgClassName="h-full w-full object-cover"
       />
     );
@@ -31,28 +57,29 @@ export default function PackCover({ pack, alt, className = '', eager = false, fe
         const slot = (index - active + total) % total;
         const layout =
           total === 1
-            ? 'start-1/2 top-[6%] z-20 -translate-x-1/2 rotate-0 opacity-100'
+            ? SLOTS.center
             : total === 2
               ? slot === 0
-                ? 'start-[-12%] top-[9%] z-10 -rotate-[8deg] opacity-100'
-                : 'end-[-12%] top-[9%] z-20 rotate-[8deg] opacity-100'
+                ? SLOTS.startNarrow
+                : SLOTS.endNarrow
               : slot === 0
-                ? 'start-[-21%] top-[12%] z-10 -rotate-[11deg] opacity-100'
+                ? SLOTS.startWide
                 : slot === 1
-                  ? 'start-1/2 top-[6%] z-20 -translate-x-1/2 rotate-0 opacity-100'
+                  ? SLOTS.center
                   : slot === 2
-                    ? 'end-[-21%] top-[12%] z-10 rotate-[11deg] opacity-100'
-                    : 'start-1/2 top-[10%] -translate-x-1/2 scale-75 opacity-0';
+                    ? SLOTS.endWide
+                    : SLOTS.hidden;
         return (
           <div
             key={item.book_id || index}
-            className={`absolute aspect-[17/24] h-[86%] overflow-hidden rounded-sm border border-black/15 bg-white shadow-[0_5px_14px_rgba(0,0,0,.24)] transition-[inset,transform,opacity] duration-500 ease-in-out motion-reduce:transition-none ${layout}`}
+            className={`absolute start-1/2 top-[6%] aspect-[17/24] h-[86%] overflow-hidden rounded-sm border border-black/15 bg-white shadow-[0_5px_14px_rgba(0,0,0,.24)] transition-[translate,rotate,scale,opacity] duration-500 ease-in-out motion-reduce:transition-none ${layout}`}
           >
             <BookCover
               src={item.books?.cover_image}
               alt=""
               eager={eager && index === 0}
               fetchPriority={index === 0 ? fetchPriority : undefined}
+              sizes={sizes}
               className="h-full w-full"
               imgClassName="h-full w-full object-contain"
             />

@@ -38,6 +38,17 @@ describe('BookCover', () => {
     expect(img.getAttribute('fetchpriority')).toBe('high');
   });
 
+  it('forwards a custom sizes hint only when a srcset is available', () => {
+    const { rerender } = render(<BookCover src="https://example.com/covers/a.jpg" alt="غلاف" sizes="42vw" />);
+    const img = screen.getByAltText('غلاف');
+    expect(img.getAttribute('srcset')).toContain('covers/a-400.webp 400w');
+    expect(img.getAttribute('sizes')).toBe('42vw');
+
+    // Legacy covers have no variants: no srcset means no meaningful sizes.
+    rerender(<BookCover src="https://example.com/plain.jpg" alt="غلاف" sizes="42vw" />);
+    expect(screen.getByAltText('غلاف').getAttribute('sizes')).toBeNull();
+  });
+
   it('overlays a wax seal when the book is sold out', () => {
     const { container } = render(<BookCover src="https://example.com/ok.jpg" alt="غلاف" soldOut />);
     expect(container.querySelector('svg')).toBeTruthy();
