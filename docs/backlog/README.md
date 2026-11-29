@@ -38,7 +38,7 @@ Trustpilot-style widgets — none needed to sell books for cash on delivery.
 
 ## Conventions for every task
 
-- Local-first testing per `TESTING.md` (hand-testing by the owner, no Netlify
+- Local-first testing per `TESTING.md` (hand-testing by the owner, no Cloudflare
   deploys without approval).
 - Test data uses `TEST-` prefixes; wiped with `scripts/cleanup-test-data.sql`.
 - R2 test uploads go to `covers/_test/` and are deleted after verification.

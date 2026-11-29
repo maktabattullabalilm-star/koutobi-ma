@@ -21,8 +21,8 @@
    `bash scripts/orphan-sweep.sh --delete`. Needs the env in the script header.
 2. **Backups:** confirm PITR / daily backups enabled (Database → Backups);
    keep one manual snapshot before any migration.
-3. **Netlify:** Functions → error rate on `upload-image/delete-image/import-*`;
-   set Slack/email deploy + function-error notifications (Site settings).
+3. **Cloudflare:** Workers & Pages → the client's Worker → Observability / Logs
+   — error rate and exceptions on the `/api/*` handlers; set alert notifications.
 
 ## Error tracking
 
@@ -30,7 +30,8 @@
   is set; PII-scrubbed). `ErrorBoundary` reports render crashes there.
 - Upgrade path: point `VITE_ERROR_ENDPOINT` at a Sentry/GlitchTip envelope
   endpoint — no code change needed beyond the receiver.
-- Functions: `console.error` in Netlify function logs (alerts above).
+- Worker API: `console.error` in Cloudflare Worker logs (`npx wrangler tail`
+  or Dashboard → Workers → Logs; alerts above).
 
 ## Restore runbook
 
@@ -41,4 +42,5 @@
    orders reduce stock on `contacted` and restore it on cancellation.
 2. Test data: `TEST-` prefixed rows → `scripts/cleanup-test-data.sql`;
    R2 `covers/_test/` objects → delete after verification.
-3. Never deploy to Netlify without owner approval (repo convention).
+3. Never deploy to Cloudflare without owner approval (repo convention); use
+   `scripts/ship.sh <slug>` only after sign-off.

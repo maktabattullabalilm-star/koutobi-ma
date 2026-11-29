@@ -185,8 +185,9 @@ JSON-LD `BookStore` includes `name`, `description`, `url`, `image`,
 `telephone`, `address`, `legalName`, `currenciesAccepted: MAD`,
 `paymentAccepted: Cash on Delivery`, `inLanguage: ar`.
 
-Netlify deploys remain runtime-only (degraded previews); Cloudflare is the
-complete branding path. Document this in `docs/clients/README.md`.
+Cloudflare is the only deploy path: the Worker injects the store identity into
+the HTML and generates the SEO files. Local/dev builds use a neutral fallback
+shell until a configured Worker rewrites it.
 
 ## 5. Copy cleanup
 
@@ -250,7 +251,8 @@ complete branding path. Document this in `docs/clients/README.md`.
   `src/lib/whatsapp.js`, `src/lib/i18n/ar.json`
 - `src/components/{StoreLayout,Footer,Header,NetworkGuard}.jsx`
 - `src/pages/admin/{Settings,StorefrontContent,AdminLogin,AdminSetup,AdminLayout}.jsx`
-- `worker/index.js`, `worker/lib/*`, `wrangler.jsonc`, `netlify.toml`
+- `worker/index.js`, `worker/api/*`, `worker/lib/*`, `wrangler.jsonc`,
+  `vite.worker-api.mjs`
 - `supabase/schema.sql` + a data migration for the koutobi brand row
 - `scripts/{deploy,new-client,setup-client-db}.sh`, `templates/client.meta.json`
 - Tests listed above

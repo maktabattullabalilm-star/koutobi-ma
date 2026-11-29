@@ -1,6 +1,6 @@
 # TESTING — hand-testing guide (for you, in your browser)
 
-> **Rule: nothing gets pushed to Netlify until you explicitly approve it.**
+> **Rule: nothing gets deployed to Cloudflare until you explicitly approve it.**
 > You test everything yourself locally first, using the steps below.
 
 ## Start the site locally
@@ -15,14 +15,9 @@ Open in your browser: **http://localhost:5173**
 (The local site talks to the live Supabase project, so what you see
 and click is real data — no deploy needed.)
 
-To test cover uploads locally (the Netlify function), run instead:
-
-```bash
-netlify dev
-```
-
-then open **http://localhost:8888** — same site, plus the
-`/api/upload-image` function works.
+The `/api/*` endpoints work in `npm run dev` too — a dev-only Vite middleware
+serves the Cloudflare Worker handlers, so cover uploads and cover upgrades can
+be tested on **http://localhost:5173** without a deploy.
 
 ## Storefront checklist (shop like a customer)
 
@@ -165,14 +160,19 @@ your TEST order row must be there, with its items in `order_items`.
 - [ ] Recovery (if you lose your phone): Supabase Dashboard → Authentication →
       Users → your user → delete the MFA factor, then log in password-only
 
-## Netlify functions locally (for me / advanced)
+## Worker API routes locally (for me / advanced)
+
+`npm run dev` serves all six `/api/*` routes on port 5173 through the same
+handlers the deployed Worker uses:
 
 ```bash
-netlify dev --port 8888   # serves site + functions at :8888
-curl -X POST localhost:8888/api/upload-image \
+curl -X POST localhost:5173/api/upload-image \
   -H 'Content-Type: application/json' -d '{}'   # → 401 without admin JWT
 ```
-Happy-path function tests need a real admin session — use the browser flow above.
+
+Happy-path API tests need a real admin session — use the browser flow above.
+Server-side values come from `.env` / `.env.local` (never `VITE_*`); the dev
+shim talks to the live Supabase project and R2 bucket.
 
 ## Test-data rules (keep the store clean)
 
@@ -190,8 +190,9 @@ Happy-path function tests need a real admin session — use the browser flow abo
 
 ## After everything passes
 
-Tell me it's good — only then do I run `npm run build` and deploy
-to Netlify on your explicit approval.
+Tell me it's good — only then do I deploy to Cloudflare on your explicit
+approval with `scripts/ship.sh <slug>` (verify + build + Worker deploy + git
+push), or `npm run cf:deploy` for the base Worker.
 
 ---
 *Note for developers: an automated vitest suite also exists
