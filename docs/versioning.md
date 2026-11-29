@@ -55,6 +55,16 @@ in the same commit that introduces the change, before `npm run cf:deploy`.
 (secrets, version, format, lint, typecheck, tests/coverage) blocks the deploy.
 CI runs the same `verify` on every push and pull request.
 
+## Check the current version
+
+`npm run site:version` (or `scripts/site-version.sh`) prints the version the
+live site is serving, the version in this checkout, and the last recorded
+deploy — so you can see at a glance whether the site, the repo and your working
+copy agree. It uses the active client (the `.env.local` link set by
+`use-client.sh`); pass a slug to inspect another one. `--no-live` works offline,
+and `--url` overrides the site URL. It exits non-zero if the live and source
+versions disagree.
+
 ## Checklist
 
 1. Pick the position: PATCH by default; MINOR only when a milestone was agreed

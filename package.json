@@ -28,7 +28,8 @@
     "client:use": "bash scripts/use-client.sh",
     "client:deploy": "bash scripts/deploy.sh",
     "ship": "bash scripts/ship.sh",
-    "status": "bash scripts/status.sh"
+    "status": "bash scripts/status.sh",
+    "site:version": "bash scripts/site-version.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.6",
