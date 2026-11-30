@@ -78,6 +78,7 @@ const {
   getCategories,
   getHiddenEditionSpecs,
   getBookPageSettings,
+  getDirectoryProfile,
   getRelatedBooks,
   getWorkEditionCounts,
   getWorkEditions,
@@ -210,6 +211,20 @@ describe('getBooks (live)', () => {
     state.tables.books = new Error('db down');
     await expect(getBooks()).rejects.toThrow('db down');
   });
+
+  it('scopes by an exact author name for the author hub', async () => {
+    await getBooks({ author: '  ابن قيم الجوزية  ' });
+    expect(callsFor('books', 'eq')).toContainEqual(['author_ar', 'ابن قيم الجوزية']);
+    expect(callsFor('books', 'contains')).toHaveLength(0);
+    // A filtered read never goes through the unfiltered edge-cached list.
+    expect(state.catalogCalls.some((url) => url.includes('/api/catalog/books'))).toBe(false);
+  });
+
+  it('scopes by an exact publisher name for the publisher hub', async () => {
+    await getBooks({ publisher: 'دار ابن حزم' });
+    expect(callsFor('books', 'eq')).toContainEqual(['publisher_ar', 'دار ابن حزم']);
+    expect(state.catalogCalls.some((url) => url.includes('/api/catalog/books'))).toBe(false);
+  });
 });
 
 describe('getBundle (live)', () => {
@@ -319,6 +334,31 @@ describe('getBookPageSettings (live)', () => {
     const before = state.calls.length;
     await getBookPageSettings();
     expect(state.calls.length).toBe(before);
+  });
+});
+
+describe('getDirectoryProfile (live)', () => {
+  it('reads the bio for one directory row, and caches it', async () => {
+    state.tables.authors = [{ name_ar: 'ابن قيم الجوزية', bio: 'فقيه حنبلي.' }];
+    await expect(getDirectoryProfile('author', 'ابن قيم الجوزية')).resolves.toEqual({
+      name_ar: 'ابن قيم الجوزية',
+      bio: 'فقيه حنبلي.',
+    });
+    const before = state.calls.length;
+    await getDirectoryProfile('author', 'ابن قيم الجوزية');
+    expect(state.calls.length).toBe(before);
+  });
+
+  it('returns null for an unknown name or a missing column instead of throwing', async () => {
+    state.tables.authors = [];
+    await expect(getDirectoryProfile('author', 'لا أحد')).resolves.toBeNull();
+    state.tables.authors = new Error('column authors.bio does not exist');
+    await expect(getDirectoryProfile('author', 'ابن قيم الجوزية')).resolves.toBeNull();
+  });
+
+  it('rejects a blank name or unknown kind without a query', async () => {
+    await expect(getDirectoryProfile('author', '   ')).resolves.toBeNull();
+    await expect(getDirectoryProfile('category', 'x')).resolves.toBeNull();
   });
 });
 

@@ -33,6 +33,8 @@ function ProductCard({ book, sizes, editionCount }) {
     <div className="group card relative flex flex-col overflow-hidden border border-line/60 transition-[transform,border-color,box-shadow] hover:-translate-y-0.5 hover:border-brand/40 hover:shadow-lift">
       {/* cover */}
       <Link to={productPath} className="relative block aspect-680/960 overflow-hidden bg-gray-100">
+        {/* Grid cards use the black bar below as their sold-out signal, so the
+            wax seal on the cover is suppressed (showSeal={false}). */}
         {book.product_type === 'bundle' ? (
           <PackCover
             pack={book}
@@ -49,6 +51,7 @@ function ProductCard({ book, sizes, editionCount }) {
             imgClassName="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
             sizes={sizes}
             soldOut={soldOut}
+            showSeal={false}
           />
         )}
         {discounted && (

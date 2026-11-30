@@ -97,6 +97,16 @@ vi.mock('../../lib/admin', () => ({
   adminUpdateAppSetting: vi.fn(async () => ({})),
   adminUpdateOrderStatus: vi.fn(),
   uploadR2File: vi.fn(),
+  adminGetDirectory: vi.fn(async (kind) => [
+    {
+      id: `${kind}-1`,
+      name_ar: kind === 'publisher' ? 'دار ابن حزم' : 'ابن قيم الجوزية',
+      normalized_name: 'x',
+      bio: null,
+      book_count: 2,
+    },
+  ]),
+  adminUpdateDirectoryBio: vi.fn(async () => ({})),
   deleteR2Object: vi.fn(),
 }));
 
@@ -154,6 +164,7 @@ const { default: PageHeader } = await import('../../components/admin/PageHeader'
 const { default: Settings } = await import('./Settings');
 const { default: AdminLogin } = await import('./AdminLogin');
 const { default: BookForm } = await import('./BookForm');
+const { default: DirectoryAdmin } = await import('./DirectoryAdmin');
 
 afterEach(() => {
   cleanup();
@@ -276,10 +287,20 @@ describe('BookForm (new book)', () => {
     expect(await screen.findByText('إضافة كتاب جديد 📚')).toBeTruthy();
     expect(await screen.findByText('معلومات الكتاب')).toBeTruthy();
     expect((await screen.findAllByText('بيانات الطبعة')).length).toBeGreaterThanOrEqual(1);
+    expect(await screen.findByText(/إخفاء «بيانات الطبعة» من صفحة الكتاب/)).toBeTruthy();
     expect(screen.queryByLabelText('المخزون (عدد النسخ)')).toBeNull();
     expect(await screen.findByText(/صور الكتاب/)).toBeTruthy();
     expect(await screen.findByText('الحالة والعرض')).toBeTruthy();
     expect(await screen.findByText('نشر الكتاب')).toBeTruthy();
+  });
+});
+
+describe('DirectoryAdmin', () => {
+  it('lists authors with their book counts and opens the bio editor', async () => {
+    render(<DirectoryAdmin />);
+    expect((await screen.findAllByText('المؤلفون والناشرون')).length).toBeGreaterThanOrEqual(1);
+    expect((await screen.findAllByText('ابن قيم الجوزية')).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByLabelText('نبذة')).toBeTruthy();
   });
 });
 

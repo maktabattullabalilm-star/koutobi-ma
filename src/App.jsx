@@ -12,6 +12,8 @@ const Home = lazy(() => import('./pages/Home'));
 const Catalog = lazy(() => import('./pages/Catalog'));
 const Packs = lazy(() => import('./pages/Packs'));
 const BookDetail = lazy(() => import('./pages/BookDetail'));
+const AuthorPage = lazy(() => import('./pages/AuthorPage'));
+const PublisherPage = lazy(() => import('./pages/PublisherPage'));
 const PackDetail = lazy(() => import('./pages/PackDetail'));
 const Cart = lazy(() => import('./pages/Cart'));
 const Checkout = lazy(() => import('./pages/Checkout'));
@@ -27,6 +29,7 @@ const BooksAdmin = lazy(() => import('./pages/admin/BooksAdmin'));
 const BookForm = lazy(() => import('./pages/admin/BookForm'));
 const OrdersAdmin = lazy(() => import('./pages/admin/OrdersAdmin'));
 const CatalogData = lazy(() => import('./pages/admin/CatalogData'));
+const DirectoryAdmin = lazy(() => import('./pages/admin/DirectoryAdmin'));
 const Settings = lazy(() => import('./pages/admin/Settings'));
 const StorefrontContent = lazy(() => import('./pages/admin/StorefrontContent'));
 const PagesAdmin = lazy(() => import('./pages/admin/PagesAdmin'));
@@ -71,6 +74,8 @@ export default function App() {
             <Route path="/catalog" element={<Catalog />} />
             <Route path="/packs" element={<Packs />} />
             <Route path="/book/:id" element={<BookDetail />} />
+            <Route path="/author/:name" element={<AuthorPage />} />
+            <Route path="/publisher/:name" element={<PublisherPage />} />
             <Route path="/pack/:id" element={<PackDetail />} />
             <Route path="/cart" element={<Cart />} />
             <Route path="/checkout" element={<Checkout />} />
@@ -97,6 +102,7 @@ export default function App() {
               <Route path="books/:id/edit" element={<BookForm />} />
               <Route path="orders" element={<OrdersAdmin />} />
               <Route path="catalog" element={<CatalogData />} />
+              <Route path="directories" element={<DirectoryAdmin />} />
               <Route path="settings" element={<Settings />} />
               <Route path="content" element={<StorefrontContent />} />
               <Route path="reviews" element={<StorefrontContent initialSection="home_testimonials" />} />

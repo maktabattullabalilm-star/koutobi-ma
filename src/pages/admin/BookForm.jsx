@@ -45,12 +45,12 @@ import {
 import PageHeader from '../../components/admin/PageHeader';
 import BookCover from '../../components/BookCover';
 import BookSearchPicker from '../../components/admin/BookSearchPicker';
+import MarkdownField from '../../components/admin/MarkdownField';
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Textarea } from '@/components/ui/textarea';
 
 const EMPTY = {
   title_ar: '',
@@ -71,6 +71,7 @@ const EMPTY = {
   cover_image: '',
   work_id: null,
   show_quantity: 'inherit',
+  hide_specs: false,
   is_new: true,
   is_featured: false,
   is_active: true,
@@ -337,6 +338,7 @@ export default function BookForm() {
         old_price: form.old_price === '' ? null : Number(form.old_price),
         pages: form.pages === '' ? null : Number(form.pages),
         show_quantity: form.show_quantity,
+        hide_specs: !!form.hide_specs,
         cover_image: primary?.url || '',
         is_new: !!form.is_new,
         is_featured: !!form.is_featured,
@@ -602,16 +604,15 @@ export default function BookForm() {
               placeholder: 'اتركه فارغاً إن لم يوجد خصم',
             })}
             <div className="sm:col-span-2">
-              <Label htmlFor="description_ar" className="mb-1.5 block">
-                الوصف
-              </Label>
-              <Textarea
+              <MarkdownField
                 id="description_ar"
+                label="الوصف"
+                hint="يدعم Markdown: العناوين والقوائم والسطور — كما في صفحة الكتاب."
                 value={form.description_ar}
                 onChange={set('description_ar')}
-                rows={4}
-                className="resize-y"
-                placeholder="نبذة عن الكتاب ومحتواه…"
+                rows={8}
+                placeholder={'نبذة عن الكتاب ومحتواه…\n\n## محتوى الكتاب\n- الباب الأول\n- الباب الثاني'}
+                aria-label="وصف الكتاب"
               />
             </div>
           </div>
@@ -650,6 +651,18 @@ export default function BookForm() {
               { value: 'hide', label: 'إخفاء الكمية' },
             ])}
           </div>
+          <div className="mt-4 flex flex-wrap gap-3 border-t border-line/70 pt-4">
+            {check(
+              'hide_specs',
+              <span className="flex items-center gap-1.5">
+                <IconEye width={14} height={14} /> إخفاء «بيانات الطبعة» من صفحة الكتاب
+              </span>
+            )}
+          </div>
+          <p className="mt-2 text-[11px] leading-5 text-soft">
+            عند التفعيل لا تظهر بطاقة بيانات الطبعة في صفحة المنتج العامة. الحقول تبقى محفوظة وتظهر هنا وفي
+            نموذج التعديل.
+          </p>
         </section>
 
         {/* قسم الصور */}

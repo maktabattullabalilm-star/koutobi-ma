@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import { CircleHelp, ExternalLink, FilePlus2, FileText, Eye, EyeOff, Save, Trash2 } from 'lucide-react';
+import { ExternalLink, FilePlus2, FileText, Eye, EyeOff, Save, Trash2 } from 'lucide-react';
 import { adminDeleteStorePage, adminGetStorePages, adminSaveStorePage } from '../../lib/storePages';
 import { useToast } from '../../components/Toast';
 import PageHeader from '../../components/admin/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
+import MarkdownPreview from '../../components/MarkdownPreview';
+import MarkdownField from '../../components/admin/MarkdownField';
+
+// Kept for existing imports (admin tests and book/bundle editors).
+export { MarkdownPreview };
 
 const emptyPage = {
   title: '',
@@ -19,15 +21,6 @@ const emptyPage = {
   is_system: false,
 };
 
-export function MarkdownPreview({ source }) {
-  if (!source.trim()) return <p className="text-sm text-soft">ستظهر معاينة المحتوى هنا.</p>;
-  return (
-    <div dir="auto" className="markdown-content space-y-3 break-words text-sm leading-7 text-ink">
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{source}</ReactMarkdown>
-    </div>
-  );
-}
-
 export default function PagesAdmin() {
   const { show } = useToast();
   const [pages, setPages] = useState([]);
@@ -36,7 +29,6 @@ export default function PagesAdmin() {
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
-  const [editorMode, setEditorMode] = useState('edit');
 
   const reload = useCallback(async (selectedId) => {
     setLoading(true);
@@ -93,7 +85,6 @@ export default function PagesAdmin() {
   const selectPage = (page) => {
     setDraft({ ...page });
     setError('');
-    setEditorMode('edit');
   };
 
   return (
@@ -228,73 +219,16 @@ export default function PagesAdmin() {
                     {(draft.meta_description || '').length}/300
                   </span>
                 </label>
-                <div>
-                  <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex items-center gap-2">
-                      <div>
-                        <h3 className="text-sm font-bold text-ink">محتوى الصفحة</h3>
-                        <p className="mt-0.5 text-xs text-soft">اكتب النص هنا، ثم عاينه قبل النشر.</p>
-                      </div>
-                      <span className="group relative inline-flex">
-                        <button
-                          type="button"
-                          aria-label="مساعدة تنسيق المحتوى"
-                          className="flex h-7 w-7 items-center justify-center rounded-full text-soft hover:bg-gray-100 hover:text-brand focus-visible:outline-2 focus-visible:outline-brand"
-                        >
-                          <CircleHelp size={17} />
-                        </button>
-                        <span
-                          role="tooltip"
-                          className="pointer-events-none invisible absolute start-0 top-full z-20 mt-2 w-64 rounded-lg border border-line bg-ink p-3 text-xs font-normal leading-6 text-white opacity-0 shadow-lg transition-opacity group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100"
-                        >
-                          تنسيق Markdown: <b>## عنوان</b> لعنوان، <b>**غامق**</b> للتأكيد، <b>- عنصر</b>{' '}
-                          لقائمة، و<b>[نص الرابط](https://...)</b> لإضافة رابط.
-                        </span>
-                      </span>
-                    </div>
-                    <div
-                      role="group"
-                      aria-label="وضع محتوى الصفحة"
-                      className="inline-flex rounded-lg border border-line bg-gray-50 p-1"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => setEditorMode('edit')}
-                        aria-pressed={editorMode === 'edit'}
-                        className={`rounded-md px-3 py-1.5 text-xs font-bold transition ${editorMode === 'edit' ? 'bg-white text-brand shadow-sm' : 'text-soft hover:text-ink'}`}
-                      >
-                        تحرير
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setEditorMode('preview')}
-                        aria-pressed={editorMode === 'preview'}
-                        className={`rounded-md px-3 py-1.5 text-xs font-bold transition ${editorMode === 'preview' ? 'bg-white text-brand shadow-sm' : 'text-soft hover:text-ink'}`}
-                      >
-                        <Eye size={14} className="me-1 inline" /> معاينة
-                      </button>
-                    </div>
-                  </div>
-                  {editorMode === 'edit' ? (
-                    <Textarea
-                      dir="rtl"
-                      value={draft.content_markdown || ''}
-                      onChange={(event) => update({ content_markdown: event.target.value })}
-                      className="min-h-[420px] resize-y border-line bg-white p-4 font-mono text-sm leading-7"
-                      placeholder={'## عنوان الصفحة\n\nاكتب محتوى الصفحة هنا...'}
-                      aria-label="محرر محتوى الصفحة"
-                    />
-                  ) : (
-                    <div className="min-h-[420px] rounded-lg border border-line bg-white p-5 sm:p-8">
-                      {!!draft.title && (
-                        <h1 className="mb-6 border-b border-line pb-4 font-display text-2xl font-bold text-ink">
-                          {draft.title}
-                        </h1>
-                      )}
-                      <MarkdownPreview source={draft.content_markdown || ''} />
-                    </div>
-                  )}
-                </div>
+                <MarkdownField
+                  id="page-content"
+                  label="محتوى الصفحة"
+                  hint="اكتب النص هنا، ثم عاينه قبل النشر."
+                  value={draft.content_markdown || ''}
+                  onChange={(next) => update({ content_markdown: next })}
+                  className="min-h-[420px]"
+                  placeholder={'## عنوان الصفحة\n\nاكتب محتوى الصفحة هنا...'}
+                  aria-label="محرر محتوى الصفحة"
+                />
                 <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-wrap items-center justify-between gap-3 border-t border-line bg-white/95 px-4 py-3 backdrop-blur sm:-mx-5 sm:-mb-5 sm:px-5">
                   <div>
                     {draft.is_system ? (

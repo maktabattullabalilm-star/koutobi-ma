@@ -39,6 +39,7 @@ create table if not exists public.books (
   stock_qty integer not null default 0 check (stock_qty >= 0),
   show_quantity text not null default 'inherit'
     check (show_quantity in ('show', 'hide', 'inherit')),
+  hide_specs boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint books_primary_category_in_list check (category is null or category = any(categories))
@@ -320,12 +321,14 @@ create table if not exists public.authors (
   id uuid primary key default gen_random_uuid(),
   name_ar text not null check (char_length(trim(name_ar)) between 2 and 160),
   normalized_name text not null unique check (char_length(normalized_name) between 2 and 160),
+  bio text check (bio is null or char_length(bio) <= 2000),
   created_at timestamptz not null default now()
 );
 create table if not exists public.publishers (
   id uuid primary key default gen_random_uuid(),
   name_ar text not null check (char_length(trim(name_ar)) between 2 and 160),
   normalized_name text not null unique check (char_length(normalized_name) between 2 and 160),
+  bio text check (bio is null or char_length(bio) <= 2000),
   created_at timestamptz not null default now()
 );
 alter table public.authors enable row level security;

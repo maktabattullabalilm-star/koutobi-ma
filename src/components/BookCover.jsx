@@ -44,6 +44,9 @@ export default function BookCover({
   sizes = DEFAULT_COVER_SIZES,
   fetchPriority,
   soldOut = false,
+  // Grid cards show their own full-width bar; the seal would overlap it and
+  // duplicate the same message. Large covers (detail, hero, editions) keep it.
+  showSeal = true,
 }) {
   const [failed, setFailed] = useState(false);
   // A srcset candidate that 404s does NOT fall back to `src`, so a cover whose
@@ -59,7 +62,7 @@ export default function BookCover({
         aria-label={alt || 'غلاف غير متوفر'}
       >
         <IconBook width={24} height={24} aria-hidden="true" />
-        {soldOut && <SoldOutSeal />}
+        {soldOut && showSeal && <SoldOutSeal />}
       </div>
     );
   }
@@ -84,7 +87,7 @@ export default function BookCover({
         onError={handleError}
         className={imgClassName}
       />
-      {soldOut && <SoldOutSeal />}
+      {soldOut && showSeal && <SoldOutSeal />}
     </div>
   );
 }

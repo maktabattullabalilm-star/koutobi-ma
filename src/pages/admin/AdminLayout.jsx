@@ -21,12 +21,13 @@ import {
   IconEdit,
   IconStar,
 } from '../../components/icons';
-import { Boxes, Cloud, FileText, History, Image, Tags } from 'lucide-react';
+import { Boxes, Cloud, FileText, History, Image, Tags, Users } from 'lucide-react';
 
 const LINKS = [
   { to: '/admin/dashboard', label: 'نظرة عامة', Icon: IconInbox, end: true },
   { to: '/admin/books', label: 'الكتب', Icon: IconBook },
   { to: '/admin/catalog', label: 'التصنيفات والخيارات', Icon: IconGrid },
+  { to: '/admin/directories', label: 'المؤلفون والناشرون', Icon: Users },
   { to: '/admin/orders', label: 'الطلبات', Icon: IconWrench },
   { to: '/admin/settings', label: 'الإعدادات', Icon: IconShield },
   { to: '/admin/content', label: 'محتوى المتجر', Icon: IconEdit },

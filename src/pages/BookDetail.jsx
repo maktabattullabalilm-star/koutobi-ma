@@ -10,12 +10,14 @@ import { useToast } from '../components/Toast';
 import ProductCard from '../components/ProductCard';
 import BookCover from '../components/BookCover';
 import WorkEditions from '../components/WorkEditions';
+import MarkdownPreview from '../components/MarkdownPreview';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { IconBook, IconCart, IconHeadset } from '../components/icons';
 import { useStorefrontContent } from '../hooks/useStorefrontContent';
 import { useBooksPerRow } from '../hooks/useBooksPerRow';
 import { booksGridClass, booksGridSizes } from '../lib/booksGrid';
+import { authorPath, publisherPath } from '../lib/directory';
 
 function Spec({ label, value }) {
   if (!value) return null;
@@ -230,14 +232,23 @@ export default function BookDetail() {
           {book.author_ar && (
             <p className="mt-2 text-sm font-semibold text-ink">
               تأليف:{' '}
-              <bdi dir="auto" className="text-brand">
-                {book.author_ar}
-              </bdi>
+              <Link
+                to={authorPath(book.author_ar)}
+                className="text-brand underline decoration-dotted underline-offset-4 hover:decoration-solid"
+              >
+                <bdi dir="auto">{book.author_ar}</bdi>
+              </Link>
             </p>
           )}
           {book.publisher_ar && (
             <p className="mt-1 text-sm text-soft">
-              الناشر: <bdi dir="auto">{book.publisher_ar}</bdi>
+              الناشر:{' '}
+              <Link
+                to={publisherPath(book.publisher_ar)}
+                className="text-brand underline decoration-dotted underline-offset-4 hover:decoration-solid"
+              >
+                <bdi dir="auto">{book.publisher_ar}</bdi>
+              </Link>
             </p>
           )}
 
@@ -322,22 +333,42 @@ export default function BookDetail() {
               <h2 dir="auto" className="text-lg font-bold text-ink">
                 {productCopy?.details_title || 'التفاصيل'}
               </h2>
+              {/* Descriptions are Markdown (headings, lists, line breaks), same
+                  renderer as store pages. Raw HTML is escaped by react-markdown. */}
               <Card className="mt-2 border-line/70 bg-white p-4 text-sm leading-7 text-ink">
-                <bdi dir="auto">{book.description_ar}</bdi>
+                <MarkdownPreview source={book.description_ar} />
               </Card>
             </section>
           )}
 
-          {/* specs */}
-          {productVisible && (
+          {/* specs — hidden per book (hide_specs) or per-section visibility */}
+          {productVisible && !book.hide_specs && (
             <section className="mt-7">
               <h2 dir="auto" className="text-lg font-bold text-ink">
                 {productCopy?.specs_title || 'بيانات الطبعة'}
               </h2>
               <Card className="mt-3 border-line/70 p-4">
                 <dl>
-                  <Spec label="المؤلف" value={book.author_ar} />
-                  <Spec label="الناشر" value={book.publisher_ar} />
+                  <Spec
+                    label="المؤلف"
+                    value={
+                      book.author_ar && (
+                        <Link to={authorPath(book.author_ar)} className="text-brand hover:underline">
+                          {book.author_ar}
+                        </Link>
+                      )
+                    }
+                  />
+                  <Spec
+                    label="الناشر"
+                    value={
+                      book.publisher_ar && (
+                        <Link to={publisherPath(book.publisher_ar)} className="text-brand hover:underline">
+                          {book.publisher_ar}
+                        </Link>
+                      )
+                    }
+                  />
                   <Spec
                     label="الصفحات"
                     value={

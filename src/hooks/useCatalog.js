@@ -4,6 +4,7 @@ import {
   getBooks,
   getBundles,
   getCategories,
+  getDirectoryProfile,
   getWorkEditionCounts,
   getWorkEditions,
 } from '../lib/api';
@@ -51,9 +52,19 @@ function useAsync(fetchFn, args, { enabled = true } = {}) {
   return { data, error, loading, reload };
 }
 
-export function useBooks({ category, categories, q, enabled = true } = {}) {
-  const { data, error, loading, reload } = useAsync(getBooks, [{ category, categories, q }], { enabled });
+export function useBooks({ category, categories, q, author, publisher, enabled = true } = {}) {
+  const { data, error, loading, reload } = useAsync(
+    getBooks,
+    [{ category, categories, q, author, publisher }],
+    { enabled }
+  );
   return { books: data || [], error, loading, reload };
+}
+
+/** Intro blurb for an author/publisher hub. Never an error — null when absent. */
+export function useDirectoryProfile(kind, name) {
+  const { data, loading } = useAsync(getDirectoryProfile, [kind, name], { enabled: Boolean(name) });
+  return { profile: data || null, loading };
 }
 
 export function useBook(id) {

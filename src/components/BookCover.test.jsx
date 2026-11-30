@@ -51,6 +51,17 @@ describe('BookCover', () => {
 
   it('overlays a wax seal when the book is sold out', () => {
     const { container } = render(<BookCover src="https://example.com/ok.jpg" alt="غلاف" soldOut />);
-    expect(container.querySelector('svg')).toBeTruthy();
+    expect(container.querySelector('svg text')?.textContent).toBe('نفدت الكمية');
+  });
+
+  it('omits the seal when the parent supplies its own sold-out label', () => {
+    const { container } = render(
+      <BookCover src="https://example.com/ok.jpg" alt="غلاف" soldOut showSeal={false} />
+    );
+    expect(container.querySelector('svg text')).toBeNull();
+
+    cleanup();
+    const placeholder = render(<BookCover src="" alt="غلاف" soldOut showSeal={false} />);
+    expect(placeholder.container.querySelector('svg text')).toBeNull();
   });
 });

@@ -6,7 +6,7 @@ import PageHeader from '../../components/admin/PageHeader';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
+import MarkdownField from '../../components/admin/MarkdownField';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BadgePercent, BookOpenCheck, Copy, Layers3, Pause, Play, Ticket, WandSparkles } from 'lucide-react';
 
@@ -208,12 +208,15 @@ export default function OffersAdmin() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="bundle-description">وصف الباقة</Label>
-              <Textarea
+              <MarkdownField
                 id="bundle-description"
+                label="وصف الباقة"
+                hint="يدعم Markdown: العناوين والقوائم والسطور — يظهر كما في صفحة الباقة."
                 value={bundle.description_ar}
-                onChange={(e) => setBundle({ ...bundle, description_ar: e.target.value })}
+                onChange={(next) => setBundle({ ...bundle, description_ar: next })}
+                className="min-h-[160px]"
                 placeholder="عرّف القارئ بمحتوى الباقة وفائدتها."
+                aria-label="وصف الباقة"
               />
             </div>
             <div>

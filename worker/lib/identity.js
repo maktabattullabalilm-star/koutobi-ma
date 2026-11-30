@@ -100,10 +100,12 @@ async function restSelect(env, path) {
  * pages. Returns `null` on a failed read so the caller can answer 503.
  */
 export async function loadSitemapPaths(env) {
-  const [books, packs, pages] = await Promise.all([
+  const [books, packs, pages, authors, publishers] = await Promise.all([
     restSelect(env, 'books?select=id&is_active=eq.true'),
     restSelect(env, 'bundle_offers?select=id&is_active=eq.true'),
     restSelect(env, 'store_pages?select=slug&is_visible=eq.true'),
+    restSelect(env, 'authors?select=name_ar'),
+    restSelect(env, 'publishers?select=name_ar'),
   ]);
   if (!books || !packs || !pages) return null;
 
@@ -120,6 +122,22 @@ export async function loadSitemapPaths(env) {
   }
   for (const page of pages) {
     if (page?.slug) paths.push({ path: `/pages/${page.slug}`, priority: '0.5', freq: 'monthly' });
+  }
+  // Author / publisher hubs. A failed directory read must not drop the whole sitemap,
+  // so these are best-effort (the select returns null on failure, not an empty list).
+  for (const author of Array.isArray(authors) ? authors : []) {
+    if (author?.name_ar) {
+      paths.push({ path: `/author/${encodeURIComponent(author.name_ar)}`, priority: '0.6', freq: 'weekly' });
+    }
+  }
+  for (const publisher of Array.isArray(publishers) ? publishers : []) {
+    if (publisher?.name_ar) {
+      paths.push({
+        path: `/publisher/${encodeURIComponent(publisher.name_ar)}`,
+        priority: '0.6',
+        freq: 'weekly',
+      });
+    }
   }
   return paths;
 }

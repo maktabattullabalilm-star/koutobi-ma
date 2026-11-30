@@ -7,6 +7,7 @@ import { useCart } from '../context/CartContext';
 import { useToast } from '../components/Toast';
 import BookCover from '../components/BookCover';
 import PackCover from '../components/PackCover';
+import MarkdownPreview from '../components/MarkdownPreview';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { IconCart, IconBook } from '../components/icons';
@@ -83,9 +84,11 @@ export default function PackDetail() {
             عرض خاص
           </span>
           <h1 className="mt-3 text-3xl font-bold leading-tight text-ink">{pack.title_ar}</h1>
-          <p className="mt-3 leading-8 text-soft">
-            {pack.description_ar || 'مجموعة مختارة من الكتب بسعر خاص.'}
-          </p>
+          {pack.description_ar ? (
+            <MarkdownPreview source={pack.description_ar} className="mt-3 leading-8 text-soft" />
+          ) : (
+            <p className="mt-3 leading-8 text-soft">مجموعة مختارة من الكتب بسعر خاص.</p>
+          )}
           <Card className="mt-5 flex-row items-center gap-3 border-line/70 bg-gray-50 p-4">
             <span className="text-2xl font-bold tabular-nums text-brand">{formatPrice(pack.price)}</span>
             {pack.old_price > pack.price && (

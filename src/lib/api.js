@@ -106,18 +106,27 @@ export async function getBookSearchIndex() {
   }
 }
 
-export function getBooks({ category, categories, q, limit, withImages = false } = {}) {
-  return dedupe(`books:${JSON.stringify({ category, categories, q, limit, withImages })}`, () =>
-    readBooks({ category, categories, q, limit, withImages })
+export function getBooks({ category, categories, q, author, publisher, limit, withImages = false } = {}) {
+  return dedupe(
+    `books:${JSON.stringify({ category, categories, q, author, publisher, limit, withImages })}`,
+    () => readBooks({ category, categories, q, author, publisher, limit, withImages })
   );
 }
 
-async function readBooks({ category, categories, q, limit, withImages }) {
+async function readBooks({ category, categories, q, author, publisher, limit, withImages }) {
   const sb = supabase;
   if (!sb) throw new Error(NOT_CONFIGURED);
 
   const scope = Array.isArray(categories) ? categories.filter(Boolean) : [];
-  const isDefaultRead = !scope.length && (!category || category === 'all') && !(q && q.trim()) && !limit;
+  const authorName = String(author || '').trim();
+  const publisherName = String(publisher || '').trim();
+  const isDefaultRead =
+    !scope.length &&
+    (!category || category === 'all') &&
+    !(q && q.trim()) &&
+    !authorName &&
+    !publisherName &&
+    !limit;
 
   // The unfiltered catalogue — by far the most requested read — goes through the edge cache.
   // Anything filtered stays direct, so a cached full list can never masquerade as a search
@@ -142,6 +151,9 @@ async function readBooks({ category, categories, q, limit, withImages }) {
       .order('created_at', { ascending: false });
     if (scope.length) query = query.overlaps('categories', scope);
     else if (category && category !== 'all') query = query.contains('categories', [category]);
+    // Author / publisher hub pages: exact match on the stored display name.
+    if (authorName) query = query.eq('author_ar', authorName);
+    if (publisherName) query = query.eq('publisher_ar', publisherName);
     if (q && q.trim()) {
       const needle = q.trim().replace(/[%_,]/g, '');
       query = query.or(`title_ar.ilike.%${needle}%,author_ar.ilike.%${needle}%`);
@@ -295,6 +307,30 @@ async function readCategories() {
   } catch (error) {
     throw asFetchError(error);
   }
+}
+
+/**
+ * The intro blurb for one author/publisher hub page, from the canonical directory.
+ *
+ * Books carry the name as text; the directory table holds the optional `bio` an admin
+ * wrote. A book whose author was never added to the directory (or a missing column on an
+ * un-migrated DB) simply has no intro — never an error, so the page still lists its books.
+ */
+export function getDirectoryProfile(kind, name) {
+  const clean = String(name || '').trim();
+  if (!clean || (kind !== 'author' && kind !== 'publisher')) return Promise.resolve(null);
+  const table = kind === 'author' ? 'authors' : 'publishers';
+  return cached(`directory-profile:${kind}:${clean}`, TTL_SETTINGS, async () => {
+    const sb = supabase;
+    if (!sb) return null;
+    try {
+      const { data, error } = await sb.from(table).select('name_ar, bio').eq('name_ar', clean).maybeSingle();
+      if (error) return null;
+      return data || null;
+    } catch {
+      return null;
+    }
+  });
 }
 
 /**

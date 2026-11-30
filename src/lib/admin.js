@@ -36,6 +36,8 @@ export {
   getCategoriesForForm,
 } from './admin/catalog';
 export {
+  adminGetDirectory,
+  adminUpdateDirectoryBio,
   canonicalAuthorName,
   canonicalPublisherName,
   directoryKey,

@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import MarkdownPreview from '../components/MarkdownPreview';
 import { getStorePage } from '../lib/storePages';
 import { useHead } from '../hooks/useHead';
 import NotFound from './NotFound';
@@ -54,12 +53,10 @@ export default function StorePage() {
             {page.title}
           </h1>
         </header>
-        <div
-          className="markdown-content break-words text-base leading-8 text-ink sm:text-[17px] sm:leading-9"
-          dir="auto"
-        >
-          <ReactMarkdown remarkPlugins={[remarkGfm]}>{page.content_markdown}</ReactMarkdown>
-        </div>
+        <MarkdownPreview
+          source={page.content_markdown}
+          className="text-base leading-8 sm:text-[17px] sm:leading-9"
+        />
       </div>
     </article>
   );
